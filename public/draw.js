@@ -99,7 +99,7 @@ export function drawBackground(c, tm, eAvg, W, H, G) {
 }
 
 // ---------- Bases ----------
-const TUR_POS = [[60, -78], [60, -130], [60, -182]];
+const TUR_POS = [[60, -62], [60, -112], [60, -162], [60, -212]];
 export function turretPos(o, i) {
   const d = o === 0 ? 1 : -1;
   return [BASE_X[o] + d * TUR_POS[i][0], TUR_POS[i][1]];
@@ -201,6 +201,20 @@ const TURRETS = [
 ];
 function spoke(c, x, y, r) { c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.strokeStyle = '#8a5a2c'; c.lineWidth = 3; c.stroke(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.lineWidth = 1.6; c.stroke(); } }
 
+// Torre de uma era em 3 tipos: fraca (compacta), média (padrão com placa) e forte (montagem dupla, maior, com selo de patente).
+// Os 3 tipos usam o modelo da era (as peças mudam de tamanho/quantidade), por isso são parentes visuais.
+const TIER_COL = ['#c98a4a', '#cfd6df', '#ffd24a'];
+export function drawTurret(c, e, t, f, tm) {
+  c.fillStyle = '#3a3026'; c.fillRect(-24, 10, 34, 5); limb(c, -10, 14, -22, 28, 3, '#3a3026');
+  if (t === 2) { c.fillStyle = '#2c241c'; c.fillRect(-28, 10, 42, 5); }
+  const sc = [0.82, 1, 1.12][t];
+  c.save(); c.scale(sc, sc);
+  if (t === 2) { c.save(); c.translate(-2, -14); TURRETS[e](c, f, tm); c.restore(); c.translate(2, 4); }
+  TURRETS[e](c, f, tm);
+  c.restore();
+  // selo de patente: 1, 2 ou 3 pontos
+  for (let n = 0; n <= t; n++) { c.beginPath(); c.arc(-14 + n * 7, 20, 2.6, 0, TAU); c.fillStyle = TIER_COL[t]; c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke(); }
+}
 export function drawBase(c, o, e, tm, hpf, tur, flash, G) {
   const d = o === 0 ? 1 : -1;
   c.save(); c.translate(BASE_X[o], G); c.scale(d, 1);
@@ -208,15 +222,15 @@ export function drawBase(c, o, e, tm, hpf, tur, flash, G) {
   BASES[e](c, { tm, col: SIDE[o], dk: SIDE_D[o] });
   if (hpf < 0.5) for (let i = 0; i < 3; i++) { const t = (tm * 0.8 + i / 3) % 1; c.fillStyle = `rgba(40,40,40,${0.5 * (1 - t)})`; c.beginPath(); c.arc(-20 + i * 20, -170 - t * 70, 12 + t * 16, 0, TAU); c.fill(); }
   if (hpf < 0.25) { glow(c, 0, -150, 50, '#ff6a1e', 0.5 + 0.2 * Math.sin(tm * 14)); flame(c, -16, -150, 1.4, tm); flame(c, 22, -138, 1.2, tm + 1); }
-  for (let i = 0; i < tur; i++) {
+  for (let i = 0; i < tur.length; i++) {
     const [tx, ty] = TUR_POS[i];
-    c.fillStyle = '#3a3026'; c.fillRect(tx - 24, ty + 10, 34, 5); limb(c, tx - 10, ty + 14, tx - 22, ty + 28, 3, '#3a3026');
-    c.save(); c.translate(tx, ty); TURRETS[e](c, flash[i] || 0, tm); c.restore();
+    c.save(); c.translate(tx, ty); drawTurret(c, tur[i][0], tur[i][1], flash[i] || 0, tm); c.restore();
   }
   c.restore();
 }
 
 // ---------- ícones de interface (64x64) ----------
+export function drawTurretIcon(c, e, t) { c.save(); c.translate(26, 36); c.scale(1.5, 1.5); drawTurret(c, e, t, 0, 0.5); c.restore(); }
 export function drawIcon(c, type, col = '#ffd27a') {
   c.save(); c.translate(32, 32); c.lineCap = 'round'; c.lineJoin = 'round';
   const arrowUp = (x, y) => { c.fillStyle = '#7ef0a8'; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y - 12); c.lineTo(x + 9, y); c.lineTo(x + 3.5, y); c.lineTo(x + 3.5, y + 10); c.lineTo(x - 3.5, y + 10); c.lineTo(x - 3.5, y); c.lineTo(x - 9, y); c.closePath(); c.fill(); c.stroke(); };

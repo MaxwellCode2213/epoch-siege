@@ -17,7 +17,7 @@
       <div class="era" id="eraName"></div>
     </div>
     <div class="panel" id="queue">
-      <div id="speed" hidden><span>Velocidade</span><button data-v="1" class="on">1x</button><button data-v="2">2x</button><button data-v="3">3x</button></div>
+      <div id="speed" hidden><span>Velocidade</span><span id="speedMsg"></span><button data-v="1" class="on">1x</button><button data-v="2">2x</button><button data-v="3" id="speed3">3x</button></div>
       <div id="qlabel">Fila vazia</div>
       <div id="qbar"><div id="qfill"></div></div>
       <div id="qslots"></div>
@@ -32,7 +32,12 @@
       <h1>EPOCH SIEGE</h1>
       <p class="sub">Duelo de bases através das eras</p>
       <div id="menuBox">
-        <button class="big" id="btnBot">Jogar contra o bot</button>
+        <div class="diffrow">
+          <button class="big diff" data-d="0" title="O bot evolui devagar e tem os mesmos atributos que você.">Bot: Normal</button>
+          <button class="big diff" data-d="1" title="Evolução igual à do Normal, mas as unidades do bot causam +20% de dano.">Bot: Difícil</button>
+          <button class="big diff" data-d="2" title="+20% de dano nas unidades do bot e evolução 20% mais rápida.">Bot: Super Difícil</button>
+        </div>
+        <p class="hint" id="diffHint">Normal: evolução lenta, mesmos atributos. Difícil: +20% de dano. Super Difícil: +20% de dano e evolução 20% mais rápida.</p>
         <div class="or">ou duelo online</div>
         <div class="roomrow">
           <input id="room" maxlength="24" placeholder="código da sala (opcional)" autocomplete="off">
@@ -45,7 +50,7 @@
         <p id="msgText"></p>
         <button class="big" id="btnBack">Voltar ao menu</button>
       </div>
-      <p class="keys">Teclas: <b>1-4</b> treinar · <b>Q</b> cancelar · <b>E</b> evoluir · <b>T</b> torre · <b>S</b> especial · <b>Z X C</b> upgrades</p>
+      <p class="keys">Teclas: <b>1-4</b> treinar · <b>Q</b> cancelar · <b>E</b> evoluir · <b>5-7</b> torres · <b>S</b> especial · <b>Z X C</b> upgrades</p>
     </div>
   </div>
 </div>

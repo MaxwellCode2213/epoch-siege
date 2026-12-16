@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { TICK } from '../shared/data.js';
+import { TICK, BOT_DIFF } from '../shared/data.js';
 import { newState, step, snapshot } from '../shared/sim.js';
 import { makeBot } from './bot.js';
 
@@ -36,14 +36,16 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 1024 });
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
 class Game {
-  constructor(socks, bots) {
+  constructor(socks, bots, diff = 0) {
     this.socks = socks;       // [ws|null, ws|null]
     this.bots = bots;         // [fn|null, fn|null]
     this.s = newState((Math.random() * 2 ** 31) | 0);
+    if (bots.some(Boolean)) { const d = BOT_DIFF[diff]; this.s.p[1].dm = d.dm; this.s.p[1].xm = d.evo; } // bônus do bot
     this.q = [];
     this.next = Date.now();
     this.ended = false;
     this.speed = 1;
+    this.req = -1;            // PVP: lado que pediu 2x e aguarda o outro aceitar (-1 = ninguém)
     this.timer = setInterval(() => this.pump(), 10);
     socks.forEach((ws, i) => { if (ws) { ws.game = this; ws.side = i; send(ws, { t: 'start', side: i, bot: bots.some(Boolean) }); } });
   }
@@ -65,12 +67,21 @@ class Game {
     }
     const snap = snapshot(this.s);
     snap.ev = evs;
-    const msg = JSON.stringify({ t: 'snap', s: snap });
+    const msg = JSON.stringify({ t: 'snap', s: snap, v: this.speed, rq: this.req });
     for (const ws of this.socks) if (ws && ws.readyState === 1) ws.send(msg);
     if (this.s.over >= 0) this.stop();
   }
   cmd(side, c) { if (!this.ended) this.q.push([side, c]); }
-  setSpeed(v) { if (this.bots.some(Boolean) && (v === 1 || v === 2 || v === 3)) this.speed = v; } // PVP fica sempre em 1x
+  // Contra o bot: 1x/2x/3x livres. No PVP só existe 2x e exige o aceite do outro jogador;
+  // qualquer um dos dois pode voltar para 1x a qualquer momento, sem confirmação (isso também recusa/cancela um pedido).
+  setSpeed(side, v) {
+    if (this.ended) return;
+    if (this.bots.some(Boolean)) { if (v === 1 || v === 2 || v === 3) this.speed = v; return; }
+    if (v === 1) { this.speed = 1; this.req = -1; return; }
+    if (v !== 2 || this.speed === 2) return;
+    if (this.req === 1 - side) { this.speed = 2; this.req = -1; }   // o outro já tinha pedido: isso é o aceite
+    else this.req = side;                                            // novo pedido, aguardando o oponente
+  }
   leave(side) {
     if (this.ended) return;
     const other = this.socks[1 - side];
@@ -90,7 +101,8 @@ wss.on('connection', (ws, req) => {
   const rate = setInterval(() => { ws.cmdCount = 0; }, 1000);
 
   if (mode === 'bot') {
-    new Game([ws, null], [null, makeBot(1)]);
+    const diff = Math.max(0, Math.min(2, Number(url.searchParams.get('diff')) | 0));
+    new Game([ws, null], [null, makeBot(1, Math.random, 1, diff)], diff);
   } else {
     const w = waiting.get(room);
     if (w && w.readyState === 1) {
@@ -107,7 +119,7 @@ wss.on('connection', (ws, req) => {
     if (!ws.game || ++ws.cmdCount > 30) return;
     let m;
     try { m = JSON.parse(data); } catch { return; }
-    if (m && m.t === 'speed') { ws.game.setSpeed(Number(m.v)); return; }
+    if (m && m.t === 'speed') { ws.game.setSpeed(ws.side, Number(m.v)); return; }
     if (m && m.t === 'cmd' && m.c && typeof m.c === 'object') {
       const k = Number(m.c.k);
       ws.game.cmd(ws.side, { a: String(m.c.a).slice(0, 1), k: Number.isFinite(k) ? k : 0 });

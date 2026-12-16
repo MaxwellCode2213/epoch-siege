@@ -68,3 +68,13 @@ button.big:hover { filter: brightness(1.1); }
 #speed button { font: inherit; font-size: 12px; font-weight: bold; padding: 3px 9px; border-radius: 7px; border: 1px solid #46618f; background: #15233f; color: #cfe0ff; cursor: pointer; }
 #speed button.on { background: #2fd3c4; color: #052a27; border-color: #2fd3c4; }
 #speed button:hover:not(.on) { border-color: #7fb0ff; }
+
+.diffrow { display: flex; gap: 8px; }
+.diffrow .diff { flex: 1; font-size: 15px; padding: 12px 6px; }
+#speedMsg { color: #ffd27a; font-weight: bold; margin-right: 4px; }
+#speed button.pend { background: #ffd27a; color: #3a2a00; border-color: #ffd27a; animation: pulse 1s infinite alternate; }
+.btn.tur { width: 96px; }
+.btn.tur .nm { font-size: 10px; min-height: 24px; }
+.btn.tur canvas { width: 46px; height: 46px; }
+.tinfo { align-self: center; font-size: 11px; line-height: 1.25; color: #9fb2cf; text-align: center; width: 62px; }
+.tinfo b { display: block; font-size: 15px; color: #fff; }

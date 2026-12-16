@@ -46,10 +46,10 @@ function seeded(seed) {
   };
 }
 
-function play(seed, maxTicks = 30 * 60 * 30) {
+function play(seed, maxTicks = 30 * 60 * 40) {
   const s = newState(seed);
   const r = seeded(seed + 1);
-  const bots = [makeBot(0, r), makeBot(1, r, 1.4)];
+  const bots = [makeBot(0, r, 1, 2), makeBot(1, r, 1.4, 2)];
   let maxEra = 0, maxUnits = 0;
   while (s.over < 0 && s.tm < maxTicks) {
     step(s, bots.flatMap((b) => b(s)));

@@ -16,8 +16,8 @@ function frame(ts) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawBackground(ctx, t, e, W, H, G);
   ctx.save(); ctx.translate(0, G - 740); // bases usam G=740 na lógica do jogo: alinhamos ao chão da galeria
-  drawBase(ctx, 0, e, t, 1, 3, [0.7, 0, 0.4], 740);
-  drawBase(ctx, 1, e, t, 0.4, 2, [0, 0.9, 0], 740);
+  drawBase(ctx, 0, e, t, 1, [[e, 0], [e, 1], [e, 2], [Math.max(0, e - 1), 1]], [0.7, 0, 0.4, 0], 740);
+  drawBase(ctx, 1, e, t, 0.4, [[e, 2], [e, 1]], [0, 0.9, 0], 740);
   ctx.restore();
   const cyc = (t % 1.6);
   const atk = cyc < 0.3 ? 0.3 - cyc : 0;
@@ -29,7 +29,7 @@ function frame(ts) {
     ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 4; ctx.strokeText(ERAS[e].units[k], x, 36 + 18 * (k % 2) + 20); ctx.fillText(ERAS[e].units[k], x, 36 + 18 * (k % 2) + 20);
   }
   ctx.fillStyle = '#fff'; ctx.font = 'bold 26px "Trebuchet MS"'; ctx.textAlign = 'left';
-  ctx.strokeText(`Era ${e + 1}: ${ERAS[e].name}  ·  torre: ${ERAS[e].turret}`, 20, 40); ctx.fillText(`Era ${e + 1}: ${ERAS[e].name}  ·  torre: ${ERAS[e].turret}`, 20, 40);
+  ctx.strokeText(`Era ${e + 1}: ${ERAS[e].name}  ·  torres: ${ERAS[e].turrets.join(' / ')}`, 20, 40); ctx.fillText(`Era ${e + 1}: ${ERAS[e].name}  ·  torres: ${ERAS[e].turrets.join(' / ')}`, 20, 40);
   if (frozen == null) requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -24,11 +24,21 @@ export const GOLD_MULT = 1.3;     // ouro ao matar = custo da unidade * 1.3, SEM
 export const XP_K = 1.1;          // EXP ao matar = custo * 1.1 (arredondado para cima)
 
 // Torres
-export const TUR_MAX = 3;
-export const TUR_COST = [100, 250, 500];  // * C[era] na hora da compra
+export const TUR_MAX = 4;                  // slots de torre na base
+export const TUR_COST = [100, 200, 400];   // fraca / média / forte: cada uma custa o DOBRO da anterior (* C[era])
+// Cada tipo de torre multiplica dano/alcance/cadência (o dano ainda escala com a era em que a torre foi comprada).
+// Dano cresce menos que o custo (x4 de custo -> x3,2 de dano): a forte compensa por ocupar menos slots.
+export const TUR_TIER = [
+  { dmg: 1,   range: 1,    cd: 1 },
+  { dmg: 1.8, range: 1.12, cd: 0.95 },
+  { dmg: 3.2, range: 1.25, cd: 0.9 },
+];
+export const turCost = (era, tier) => Math.round(TUR_COST[tier] * C[era]);
+export const turPower = (t) => M[t.e] * TUR_TIER[t.t].dmg;   // para comparar torres (substituição)
+export const TUR_REFUND = 0.5;             // ao substituir uma torre antiga, devolve 50% do que ela custou
 export const TUR_RANGE = 290;
 export const TUR_CD = 0.9;
-export const TUR_DMG = 11;        // * M[era]
+export const TUR_DMG = 5;        // * M[era]
 
 // Especial
 export const SP_START = 40;
@@ -48,13 +58,13 @@ export const UP = {
 export const upCost = (type, lvl, era) => Math.round(UP[type].cost[lvl] * (1 + era * 0.8));
 
 export const ERAS = [
-  { name: 'Caverna',   units: ['Porreteiro', 'Estilingueiro', 'Brutamonte', 'Cavaleiro de Dino'], turret: 'Atiradeira de Pedras' },
-  { name: 'Clássica',  units: ['Hoplita', 'Arqueiro Grego', 'Quebra-escudos', 'Cavaleiro de Elite'], turret: 'Balista' },
-  { name: 'Egípcia',   units: ['Guerreiro de Khopesh', 'Arqueiro do Deserto', 'Sacerdote Místico', 'Biga de Guerra'], turret: 'Obelisco de Fogo' },
-  { name: 'Medieval',  units: ['Espadachim', 'Besteiro', 'Machadeiro', 'Cavaleiro Blindado'], turret: 'Caldeirão de Óleo' },
-  { name: 'Pólvora',   units: ['Lanceiro de Elite', 'Mosqueteiro', 'Granadeiro', 'Canhão de Campo'], turret: 'Canhão de Artilharia' },
-  { name: 'Moderna',   units: ['Fuzileiro', 'Lança-foguetes', 'Tanque Pesado', 'Jipe Blindado'], turret: 'Metralhadora Pesada' },
-  { name: 'Futurista', units: ['Ciborgue', 'Atirador de Plasma', 'Exoesqueleto', 'Hover de Plasma'], turret: 'Torre Laser' },
+  { name: 'Caverna',   units: ['Porreteiro', 'Estilingueiro', 'Brutamonte', 'Cavaleiro de Dino'], turrets: ['Atiradeira de Pedras', 'Lança-troncos', 'Catapulta de Rochas'] },
+  { name: 'Clássica',  units: ['Hoplita', 'Arqueiro Grego', 'Quebra-escudos', 'Cavaleiro de Elite'], turrets: ['Escorpião', 'Balista', 'Catapulta Grega'] },
+  { name: 'Egípcia',   units: ['Guerreiro de Khopesh', 'Arqueiro do Deserto', 'Sacerdote Místico', 'Biga de Guerra'], turrets: ['Torre de Arqueiros', 'Obelisco de Fogo', 'Olho de Rá'] },
+  { name: 'Medieval',  units: ['Espadachim', 'Besteiro', 'Machadeiro', 'Cavaleiro Blindado'], turrets: ['Besta de Muralha', 'Caldeirão de Óleo', 'Trabuco'] },
+  { name: 'Pólvora',   units: ['Lanceiro de Elite', 'Mosqueteiro', 'Granadeiro', 'Canhão de Campo'], turrets: ['Falconete', 'Canhão de Artilharia', 'Bombarda Real'] },
+  { name: 'Moderna',   units: ['Fuzileiro', 'Lança-foguetes', 'Tanque Pesado', 'Jipe Blindado'], turrets: ['Metralhadora', 'Lança-mísseis', 'Canhão Automático'] },
+  { name: 'Futurista', units: ['Ciborgue', 'Atirador de Plasma', 'Exoesqueleto', 'Hover de Plasma'], turrets: ['Torre de Pulso', 'Torre Laser', 'Canhão de Energia'] },
 ];
 
 // Especiais (dano é multiplicado por M[era])
@@ -113,3 +123,13 @@ export const STAT = ERAS.map((_, e) => B.map((b, k) => {
 
 // Arredonda para cima sem erro de ponto flutuante (ex.: 20*1.3 = 26.000000000000004 -> 26)
 export const ceilSafe = (x) => Math.ceil(Math.round(x * 1e6) / 1e6);
+
+// Dificuldade do bot. dm = multiplicador de dano das unidades do bot; evo = velocidade de evolução (1,2 = 20% mais rápida).
+// A evolução do bot segue um CRONOGRAMA (segundos de jogo para liberar cada era), então ele cresce de forma gradual
+// e o jogador precisa acompanhar; a EXP ainda precisa estar disponível, como para qualquer jogador.
+export const BOT_DIFF = [
+  { name: 'Normal',        dm: 1,   evo: 1 },
+  { name: 'Difícil',       dm: 1.2, evo: 1 },
+  { name: 'Super Difícil', dm: 1.2, evo: 1.2 },
+];
+export const BOT_EVO_AT = [0, 210, 480, 820, 1250, 1750, 2350];   // segundos até liberar a era i (no Normal/Difícil)

@@ -3,7 +3,7 @@
 
 import {
   DT, BASE_X, BASE_R, QUEUE_MAX, NE, M, C, EVO_XP, BASE_HP, START_GOLD, INCOME,
-  GOLD_MULT, XP_K, TUR_MAX, TUR_COST, TUR_RANGE, TUR_CD, TUR_DMG, SP_START, SP_CD,
+  GOLD_MULT, XP_K, TUR_MAX, TUR_TIER, turCost, turPower, TUR_REFUND, TUR_RANGE, TUR_CD, TUR_DMG, SP_START, SP_CD,
   SPECIALS, STAT, DEF_CAP, UP, UP_MAX, upCost, ceilSafe,
 } from './data.js';
 
@@ -17,7 +17,7 @@ export function rand(s) {
 }
 
 function newPlayer() {
-  return { g: START_GOLD, gf: 0, xp: 0, e: 0, hp: BASE_HP[0], q: [], tur: 0, tcd: [0, 0, 0], sp: SP_START, up: { u: 0, t: 0, g: 0 } };
+  return { g: START_GOLD, gf: 0, xp: 0, e: 0, hp: BASE_HP[0], q: [], tr: [], tcd: [0, 0, 0, 0], dm: 1, xm: 1, sp: SP_START, up: { u: 0, t: 0, g: 0 } };
 }
 
 export function newState(seed = 1) {
@@ -40,7 +40,7 @@ function hurt(s, v, amt, byO, ap = 0) {
     const st = STAT[v.e][v.k];
     // Ouro = valor da unidade + 30% (e bônus do upgrade de economia), SEMPRE inteiro, arredondado pra cima
     const g = ceilSafe(st.cost * GOLD_MULT * (1 + UP.g.kill * s.p[byO].up.g));
-    const xp = ceilSafe(st.cost * XP_K);
+    const xp = ceilSafe(st.cost * XP_K * s.p[byO].xm);
     s.p[byO].g += g;
     s.p[byO].xp += xp;
     s.ev.push({ e: 'k', x: v.x, o: byO, g, xp, k: v.k, ue: v.e });
@@ -72,12 +72,25 @@ function applyCmd(s, o, c) {
       s.ev.push({ e: 'v', o, ee: p.e });
       return;
     }
-    case 'u': { // comprar torre
-      if (p.tur >= TUR_MAX) return;
-      const cost = Math.round(TUR_COST[p.tur] * C[p.e]);
-      if (p.g < cost) return;
-      p.g -= cost;
-      p.tur += 1;
+    case 'u': { // comprar torre da ERA ATUAL: k = 0 fraca, 1 média, 2 forte (custo e slot próprios)
+      const t = c.k | 0;
+      if (t < 0 || t > 2) return;
+      const cost = turCost(p.e, t);
+      const nova = { e: p.e, t };
+      let slot = p.tr.length;
+      let refund = 0;
+      if (slot >= TUR_MAX) { // slots cheios: troca a torre mais fraca, só se a nova for mais forte
+        slot = 0;
+        for (let i = 1; i < p.tr.length; i++) if (turPower(p.tr[i]) < turPower(p.tr[slot])) slot = i;
+        const velha = p.tr[slot];
+        if (turPower(nova) <= turPower(velha)) return;
+        refund = Math.floor(turCost(velha.e, velha.t) * TUR_REFUND);
+      }
+      if (p.g + refund < cost) return;
+      p.g += refund - cost;
+      p.tr[slot] = nova;
+      p.tcd[slot] = 0;
+      s.ev.push({ e: 'w', o, i: slot, ee: nova.e, tt: t });
       return;
     }
     case 'x': { // upgrade: k 0 = unidades, 1 = torretas, 2 = economia
@@ -147,7 +160,7 @@ function runFx(s) {
 
 // Ataque de uma unidade a outra unidade (com dano em área, se a unidade tiver)
 function strike(s, u, st, tgt) {
-  const dmg = st.dmg * (1 + UP.u.dmg * s.p[u.o].up.u);
+  const dmg = st.dmg * (1 + UP.u.dmg * s.p[u.o].up.u) * s.p[u.o].dm;
   hurt(s, tgt, dmg, u.o, st.ap);
   if (st.splash) {
     for (const v of s.u) {
@@ -218,7 +231,7 @@ export function step(s, cmds = []) {
       if (bd <= st.range + BASE_R) {
         if (u.cd <= 0) {
           u.cd = st.cd; u.a = 0.3;
-          s.p[1 - u.o].hp -= Math.round(st.dmg * (1 + UP.u.dmg * s.p[u.o].up.u));
+          s.p[1 - u.o].hp -= Math.round(st.dmg * (1 + UP.u.dmg * s.p[u.o].up.u) * s.p[u.o].dm);
           s.ev.push({ e: 'a', o: u.o, k: u.k, ue: u.e, x: u.x, tx: bx, b: 1, r: st.ranged ? 1 : 0 });
         }
         continue;
@@ -227,12 +240,13 @@ export function step(s, cmds = []) {
     if (!blocked) u.x += d * st.speed * DT;
   }
 
-  // torres
+  // torres: cada uma usa a era e o tipo em que foi comprada
   for (let o = 0; o < 2; o++) {
     const p = s.p[o], d = dirOf(o);
-    const range = TUR_RANGE * (1 + UP.t.range * p.up.t);
-    const dmg = TUR_DMG * M[p.e] * (1 + UP.t.dmg * p.up.t);
-    for (let i = 0; i < p.tur; i++) {
+    for (let i = 0; i < p.tr.length; i++) {
+      const tw = p.tr[i], tier = TUR_TIER[tw.t];
+      const range = TUR_RANGE * tier.range * (1 + UP.t.range * p.up.t);
+      const dmg = TUR_DMG * M[tw.e] * tier.dmg * (1 + UP.t.dmg * p.up.t);
       p.tcd[i] = Math.max(0, p.tcd[i] - DT);
       if (p.tcd[i] > 0) continue;
       let best = null, bd = range;
@@ -242,9 +256,9 @@ export function step(s, cmds = []) {
         if (dist >= 0 && dist <= bd) { bd = dist; best = v; }
       }
       if (best) {
-        p.tcd[i] = TUR_CD;
+        p.tcd[i] = TUR_CD * tier.cd;
         hurt(s, best, dmg, o);
-        s.ev.push({ e: 't', o, i, ee: p.e, x: BASE_X[o], tx: best.x });
+        s.ev.push({ e: 't', o, i, ee: tw.e, tt: tw.t, x: BASE_X[o], tx: best.x });
       }
     }
   }
@@ -261,7 +275,7 @@ export function snapshot(s) {
     tm: s.tm,
     over: s.over,
     p: s.p.map((p) => ({
-      g: p.g, xp: p.xp, e: p.e, hp: Math.max(0, Math.round(p.hp)), tur: p.tur,
+      g: p.g, xp: p.xp, e: p.e, hp: Math.max(0, Math.round(p.hp)), tr: p.tr.map((x) => [x.e, x.t]),
       sp: Math.round(p.sp * 10) / 10,
       up: [p.up.u, p.up.t, p.up.g],
       q: p.q.map((q) => [q.k, q.e, Math.round(q.t * 100) / 100]),

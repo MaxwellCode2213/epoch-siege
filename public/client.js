@@ -1,8 +1,8 @@
 // Epoch Siege - cliente: rede, HUD e renderização.
 import {
-  W, BASE_X, STAT, ERAS, EVO_XP, TUR_COST, TUR_MAX, C, SPECIALS, BASE_HP, QUEUE_MAX, NE, UP, UP_MAX, upCost,
+  W, BASE_X, STAT, ERAS, EVO_XP, TUR_MAX, TUR_TIER, TUR_DMG, TUR_RANGE, TUR_CD, turCost, C, M, SPECIALS, BASE_HP, QUEUE_MAX, NE, UP, UP_MAX, upCost,
 } from '/shared/data.js';
-import { SIDE, drawBackground, drawUnit, UNIT_H, drawBase, turretPos, drawIcon } from './draw.js';
+import { SIDE, drawBackground, drawUnit, UNIT_H, drawBase, turretPos, drawIcon, drawTurretIcon } from './draw.js';
 
 const SW = 1280, SH = 720, SCALE = SW / W, G = 740; // G = chão em coordenadas de mundo
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 
 let ws = null, side = 0, S = null, playing = false, lastOver = -1;
-const fx = [], floats = [], flash = [[0, 0, 0], [0, 0, 0]];
+const fx = [], floats = [], flash = [[0, 0, 0, 0], [0, 0, 0, 0]];
 let shake = 0, screenFlash = 0, toastT = 0;
 const now = () => performance.now() / 1000;
 const SHOT = ['#d8c9a0', '#e8d9b0', '#ffb347', '#ffd24a', '#ffe27a', '#fff1a0', '#58ffd1'];
@@ -24,27 +24,39 @@ function fit() {
 addEventListener('resize', fit); fit();
 
 // ---------- rede ----------
-function connect(mode, room) {
+let botMode = false;
+function connect(mode, room, diff = 0) {
   closeWs();
-  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?mode=${mode}&room=${encodeURIComponent(room)}`;
+  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?mode=${mode}&room=${encodeURIComponent(room)}&diff=${diff}`;
   ws = new WebSocket(url);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.t === 'snap') { S = m.s; onSnap(); }
-    else if (m.t === 'start') { side = m.side; playing = true; resetLocal(); setSpeedUi(1, !!m.bot); $('overlay').classList.add('hide'); $('hud').hidden = false; menuEra = -1; buildMenu(); }
+    if (m.t === 'snap') { S = m.s; setSpeedUi(m.v, m.rq); onSnap(); }
+    else if (m.t === 'start') { side = m.side; playing = true; resetLocal(); botMode = !!m.bot; lastSpeed = 1; lastReq = -1; $('speed').hidden = false; $('speed3').hidden = !botMode; $('overlay').classList.add('hide'); $('hud').hidden = false; menuEra = -1; buildMenu(); }
     else if (m.t === 'wait') showMsg('Aguardando oponente…', `Sala "${m.room}". Abra outra aba com o mesmo código ou espere alguém entrar.`);
     else if (m.t === 'left') endGame('Oponente saiu', 'Você venceu por abandono.');
   };
   ws.onclose = () => { if (playing && S && S.over < 0) endGame('Conexão perdida', 'O servidor encerrou a partida.'); };
   ws.onerror = () => showMsg('Sem conexão', 'Não consegui falar com o servidor.');
 }
-// velocidade 2x/3x: só aparece contra o bot (no PVP o servidor ignora o pedido)
-function setSpeedUi(v, show) {
-  $('speed').hidden = !show;
-  document.querySelectorAll('#speed button').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === v));
+// Velocidade. Contra o bot: 1x/2x/3x livres. No PVP: pedir 2x exige o aceite do oponente;
+// voltar para 1x é imediato para qualquer um dos dois. O estado vem do servidor em todo snapshot (v = velocidade, rq = quem pediu).
+let lastSpeed = 1, lastReq = -1;
+function setSpeedUi(v, rq) {
+  const b = (n) => document.querySelector(`#speed button[data-v="${n}"]`), msg = $('speedMsg');
+  document.querySelectorAll('#speed button').forEach((x) => { x.classList.remove('on', 'pend'); });
+  b(1).textContent = '1x'; b(2).textContent = '2x';
+  b(v).classList.add('on'); msg.textContent = '';
+  if (!botMode) {
+    if (rq === side) { b(1).classList.remove('on'); b(2).classList.add('pend'); b(2).textContent = '2x…'; msg.textContent = 'Aguardando o oponente'; }
+    else if (rq >= 0) { b(2).classList.add('pend'); b(2).textContent = 'Aceitar 2x'; b(1).textContent = 'Recusar'; msg.textContent = 'Oponente pede 2x'; }
+    if (rq >= 0 && rq !== side && lastReq !== rq) toast('O oponente pediu velocidade 2x', '#ffd27a');
+    if (v !== lastSpeed) toast(v === 1 ? 'Velocidade normal (1x)' : `Velocidade ${v}x ativa`, '#7ef0a8');
+  }
+  lastSpeed = v; lastReq = rq;
 }
-document.querySelectorAll('#speed button').forEach((b) => {
-  b.onclick = () => { const v = Number(b.dataset.v); if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ t: 'speed', v })); setSpeedUi(v, true); } };
+document.querySelectorAll('#speed button').forEach((x) => {
+  x.onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'speed', v: Number(x.dataset.v) })); };
 });
 function closeWs() { if (ws) { ws.onclose = null; ws.close(); ws = null; } }
 function cmd(a, k = 0) { if (ws && ws.readyState === 1 && playing) ws.send(JSON.stringify({ t: 'cmd', c: { a, k } })); }
@@ -58,13 +70,13 @@ function showMsg(title, text) {
 }
 function endGame(title, text) { playing = false; $('hud').hidden = true; showMsg(title, text); closeWs(); }
 
-$('btnBot').onclick = () => connect('bot', 'x');
+document.querySelectorAll('.diff').forEach((x) => { x.onclick = () => connect('bot', 'x', Number(x.dataset.d)); });
 $('btnOnline').onclick = () => connect('pvp', $('room').value.trim() || 'public');
 $('btnBack').onclick = () => { closeWs(); playing = false; $('msgBox').hidden = true; $('menuBox').hidden = false; $('hud').hidden = true; };
 
 // ---------- HUD ----------
 const unitBtns = [];
-let menuEra = -1, btnTur, btnEvo, btnSp, btnUp = [];
+let menuEra = -1, btnTurs = [], tInfo, btnEvo, btnSp, btnUp = [];
 function el(tag, cls, txt) { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
 function iconCanvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return c; }
 function unitIcon(c, e, k, o) {
@@ -95,7 +107,16 @@ function buildMenu() {
   r1.append(el('div', 'sep'));
   btnEvo = iconBtn('evo xpc', 'E', 'evo', '', '', () => cmd('e')); r1.append(btnEvo);
   btnSp = iconBtn('sp', 'S', 'sp', SPECIALS[e].name, '', () => cmd('s')); r1.append(btnSp);
-  btnTur = iconBtn('mini', 'T', 'turret', '', '', () => cmd('u')); r2.append(btnTur);
+  btnTurs = [];
+  for (let t = 0; t < 3; t++) {
+    const b = el('button', 'btn tur');
+    const ti = TUR_TIER[t];
+    b.title = `${ERAS[e].turrets[t]}\nDano ${Math.round(TUR_DMG * M[e] * ti.dmg)} por tiro · alcance ${Math.round(TUR_RANGE * ti.range)} · a cada ${(TUR_CD * ti.cd).toFixed(2)}s\nUsa 1 dos ${TUR_MAX} slots. Se os slots estiverem cheios, substitui a torre mais fraca (devolve 50% do custo dela) quando a nova for mais forte.`;
+    b.append(el('span', 'hk', String(5 + t)), iconCanvas(104, 104, (c) => drawTurretIcon(c, e, t)), el('span', 'nm', ERAS[e].turrets[t]), el('span', 'cs', String(turCost(e, t))));
+    b.onclick = () => cmd('u', t);
+    r2.append(b); btnTurs.push(b);
+  }
+  tInfo = el('div', 'tinfo'); r2.append(tInfo, el('div', 'sep'));
   btnUp = [];
   const tips = [
     `Treinamento: +${UP.u.hp * 100}% vida, +${UP.u.dmg * 100}% ataque e +${UP.u.def * 100}% defesa por nível, em todas as unidades.`,
@@ -123,9 +144,17 @@ function updateHud() {
   const last = me.e >= NE - 1, nextXp = last ? 0 : EVO_XP[me.e + 1];
   $('evoNeed').textContent = last ? 'era máxima' : `/ ${nextXp} para evoluir`;
   unitBtns.forEach((b, k) => b.classList.toggle('off', me.g < STAT[me.e][k].cost || me.q.length >= QUEUE_MAX));
-  const tc = Math.round(TUR_COST[Math.min(2, me.tur)] * C[me.e]);
-  setBtn(btnTur, me.tur >= TUR_MAX ? 'Torres no máx.' : `${ERAS[me.e].turret} ${me.tur}/${TUR_MAX}`, me.tur >= TUR_MAX ? '—' : tc);
-  btnTur.classList.toggle('off', me.tur >= TUR_MAX || me.g < tc);
+  tInfo.innerHTML = `Torres<b>${me.tr.length}/${TUR_MAX}</b>`;
+  btnTurs.forEach((b, t) => {
+    const cost = turCost(me.e, t), full = me.tr.length >= TUR_MAX;
+    let can = me.g >= cost;
+    if (full) { // cheio: só vale se substituir uma torre mais fraca (e conta o reembolso)
+      const pw = (x) => M[x[0]] * TUR_TIER[x[1]].dmg;
+      let w = me.tr[0]; for (const x of me.tr) if (pw(x) < pw(w)) w = x;
+      can = pw([me.e, t]) > pw(w) && me.g + Math.floor(turCost(w[0], w[1]) * 0.5) >= cost;
+    }
+    b.classList.toggle('off', !can);
+  });
   setBtn(btnEvo, last ? 'Era máxima' : `Evoluir: ${ERAS[me.e + 1].name}`, last ? '—' : `${nextXp} EXP`);
   const canEvo = !last && me.xp >= nextXp;
   btnEvo.classList.toggle('off', !canEvo); btnEvo.classList.toggle('ready', canEvo);
@@ -157,7 +186,7 @@ addEventListener('keydown', (e) => {
   if (k >= '1' && k <= '4') cmd('t', Number(k) - 1);
   else if (k === 'q') cmd('c');
   else if (k === 'e') cmd('e');
-  else if (k === 't') cmd('u');
+  else if (k >= '5' && k <= '7') cmd('u', Number(k) - 5);
   else if (k === 's') cmd('s');
   else if (k === 'z') cmd('x', 0);
   else if (k === 'x') cmd('x', 1);
@@ -197,6 +226,9 @@ function onSnap() {
       else toast('O oponente evoluiu!', '#ff9d85');
     } else if (ev.e === 's') {
       if (ev.o !== side) toast('Especial inimigo!', '#ff9d85');
+    } else if (ev.e === 'w') {
+      fx.push({ k: 'ring', x: BASE_X[ev.o], t, life: 0.5, o: ev.o });
+      if (ev.o === side) toast(ERAS[ev.ee].turrets[ev.tt], '#ffd27a');
     } else if (ev.e === 'x') {
       fx.push({ k: 'ring', x: BASE_X[ev.o], t, life: 0.7, o: ev.o });
       if (ev.o === side) toast(`${UP[ev.type].name} nível ${ev.lvl}`, '#7ef0a8');
@@ -224,9 +256,9 @@ function frame() {
   drawBackground(ctx, t, eAvg, W, SH / SCALE, G);
 
   for (let o = 0; o < 2; o++) {
-    const p = S ? S.p[o] : { e: 0, hp: BASE_HP[0], tur: 0 };
-    for (let i = 0; i < 3; i++) flash[o][i] = Math.max(0, flash[o][i] - 0.08);
-    drawBase(ctx, o, p.e, t, p.hp / BASE_HP[p.e], p.tur, flash[o], G);
+    const p = S ? S.p[o] : { e: 0, hp: BASE_HP[0], tr: [] };
+    for (let i = 0; i < 4; i++) flash[o][i] = Math.max(0, flash[o][i] - 0.08);
+    drawBase(ctx, o, p.e, t, p.hp / BASE_HP[p.e], p.tr, flash[o], G);
     const bx = BASE_X[o], by = G - 345, bw = 170, f = Math.max(0, p.hp / BASE_HP[p.e]);
     ctx.fillStyle = 'rgba(8,14,24,.78)'; ctx.fillRect(bx - bw / 2 - 3, by - 3, bw + 6, 22);
     ctx.fillStyle = f > 0.5 ? '#6be37d' : f > 0.25 ? '#f2d04a' : '#ef5350'; ctx.fillRect(bx - bw / 2, by, bw * f, 16);
