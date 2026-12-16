@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epoch Siege</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="1280" height="720"></canvas>
+
+  <div id="hud" hidden>
+    <div class="panel" id="res">
+      <div class="row"><i class="ico gold"></i><b id="gold">0</b><small>ouro</small></div>
+      <div class="row"><i class="ico xp"></i><b id="xp">0</b><small id="evoNeed"></small></div>
+      <div class="era" id="eraName"></div>
+    </div>
+    <div class="panel" id="queue">
+      <div id="qlabel">Fila vazia</div>
+      <div id="qbar"><div id="qfill"></div></div>
+      <div id="qslots"></div>
+    </div>
+    <div class="panel" id="menu"></div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div id="overlay">
+    <div class="card">
+      <h1>EPOCH SIEGE</h1>
+      <p class="sub">Duelo de bases através das eras</p>
+      <div id="menuBox">
+        <button class="big" id="btnBot">Jogar contra o bot</button>
+        <div class="or">ou duelo online</div>
+        <div class="roomrow">
+          <input id="room" maxlength="24" placeholder="código da sala (opcional)" autocomplete="off">
+          <button class="big alt" id="btnOnline">Procurar oponente</button>
+        </div>
+        <p class="hint">Dica: abra o jogo em duas abas com o mesmo código de sala para testar sozinho.</p>
+      </div>
+      <div id="msgBox" hidden>
+        <h2 id="msgTitle"></h2>
+        <p id="msgText"></p>
+        <button class="big" id="btnBack">Voltar ao menu</button>
+      </div>
+      <p class="keys">Teclas: <b>1-4</b> treinar · <b>Q</b> cancelar · <b>E</b> evoluir · <b>T</b> torre · <b>S</b> especial · <b>Z X C</b> upgrades</p>
+    </div>
+  </div>
+</div>
+<script type="module" src="client.js"></script>
+</body>
+</html>

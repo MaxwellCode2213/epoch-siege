@@ -1,0 +1,12 @@
+# Blueprint do Render: cria o serviço web do Epoch Siege a partir deste repositório.
+services:
+  - type: web
+    name: epoch-siege
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

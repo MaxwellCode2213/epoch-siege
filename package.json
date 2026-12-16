@@ -1,0 +1,15 @@
+{
+  "name": "epoch-siege",
+  "version": "0.1.0",
+  "description": "Epoch Siege - jogo PVP 2D de duelo entre bases atravessando eras (original).",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node test/sim.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
