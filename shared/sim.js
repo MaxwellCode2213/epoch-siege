@@ -210,15 +210,19 @@ export function step(s, cmds = []) {
       }
       continue;
     }
-    const bx = BASE_X[1 - u.o];
-    const bd = (bx - u.x) * d;
-    if (bd <= st.range + BASE_R) {
-      if (u.cd <= 0) {
-        u.cd = st.cd; u.a = 0.3;
-        s.p[1 - u.o].hp -= Math.round(st.dmg * (1 + UP.u.dmg * s.p[u.o].up.u));
-        s.ev.push({ e: 'a', o: u.o, k: u.k, ue: u.e, x: u.x, tx: bx, b: 1, r: st.ranged ? 1 : 0 });
+    // Prioridade de alvo: a base só pode ser atacada quando NÃO há guerreiro inimigo à frente.
+    // Se existe um inimigo fora do alcance, a unidade avança até ele em vez de bater na base.
+    if (!tgt) {
+      const bx = BASE_X[1 - u.o];
+      const bd = (bx - u.x) * d;
+      if (bd <= st.range + BASE_R) {
+        if (u.cd <= 0) {
+          u.cd = st.cd; u.a = 0.3;
+          s.p[1 - u.o].hp -= Math.round(st.dmg * (1 + UP.u.dmg * s.p[u.o].up.u));
+          s.ev.push({ e: 'a', o: u.o, k: u.k, ue: u.e, x: u.x, tx: bx, b: 1, r: st.ranged ? 1 : 0 });
+        }
+        continue;
       }
-      continue;
     }
     if (!blocked) u.x += d * st.speed * DT;
   }

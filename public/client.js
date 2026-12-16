@@ -31,13 +31,21 @@ function connect(mode, room) {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === 'snap') { S = m.s; onSnap(); }
-    else if (m.t === 'start') { side = m.side; playing = true; resetLocal(); $('overlay').classList.add('hide'); $('hud').hidden = false; menuEra = -1; buildMenu(); }
+    else if (m.t === 'start') { side = m.side; playing = true; resetLocal(); setSpeedUi(1, !!m.bot); $('overlay').classList.add('hide'); $('hud').hidden = false; menuEra = -1; buildMenu(); }
     else if (m.t === 'wait') showMsg('Aguardando oponente…', `Sala "${m.room}". Abra outra aba com o mesmo código ou espere alguém entrar.`);
     else if (m.t === 'left') endGame('Oponente saiu', 'Você venceu por abandono.');
   };
   ws.onclose = () => { if (playing && S && S.over < 0) endGame('Conexão perdida', 'O servidor encerrou a partida.'); };
   ws.onerror = () => showMsg('Sem conexão', 'Não consegui falar com o servidor.');
 }
+// velocidade 2x/3x: só aparece contra o bot (no PVP o servidor ignora o pedido)
+function setSpeedUi(v, show) {
+  $('speed').hidden = !show;
+  document.querySelectorAll('#speed button').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === v));
+}
+document.querySelectorAll('#speed button').forEach((b) => {
+  b.onclick = () => { const v = Number(b.dataset.v); if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ t: 'speed', v })); setSpeedUi(v, true); } };
+});
 function closeWs() { if (ws) { ws.onclose = null; ws.close(); ws = null; } }
 function cmd(a, k = 0) { if (ws && ws.readyState === 1 && playing) ws.send(JSON.stringify({ t: 'cmd', c: { a, k } })); }
 

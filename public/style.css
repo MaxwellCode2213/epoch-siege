@@ -61,3 +61,10 @@ button.big:hover { filter: brightness(1.1); }
 .roomrow input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 2px solid #3a4b66; background: #0b1424; color: inherit; font: inherit; }
 .hint, .keys { color: #7f93b3; font-size: 12px; margin: 14px 0 0; }
 .keys b { color: #cfe0ff; }
+
+#queue { position: relative; }
+#speed { position: absolute; top: 8px; right: 12px; display: flex; align-items: center; gap: 4px; font-size: 11px; color: #9fb2cf; }
+#speed[hidden] { display: none; }
+#speed button { font: inherit; font-size: 12px; font-weight: bold; padding: 3px 9px; border-radius: 7px; border: 1px solid #46618f; background: #15233f; color: #cfe0ff; cursor: pointer; }
+#speed button.on { background: #2fd3c4; color: #052a27; border-color: #2fd3c4; }
+#speed button:hover:not(.on) { border-color: #7fb0ff; }

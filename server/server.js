@@ -43,6 +43,7 @@ class Game {
     this.q = [];
     this.next = Date.now();
     this.ended = false;
+    this.speed = 1;
     this.timer = setInterval(() => this.pump(), 10);
     socks.forEach((ws, i) => { if (ws) { ws.game = this; ws.side = i; send(ws, { t: 'start', side: i, bot: bots.some(Boolean) }); } });
   }
@@ -54,13 +55,22 @@ class Game {
   }
   tick() {
     const cmds = this.q; this.q = [];
-    for (const b of this.bots) if (b) cmds.push(...b(this.s));
-    step(this.s, cmds);
-    const msg = JSON.stringify({ t: 'snap', s: snapshot(this.s) });
+    // velocidade 2x/3x (só contra o bot): roda vários passos por tick e junta os eventos num único snapshot
+    const evs = [];
+    for (let i = 0; i < this.speed && this.s.over < 0; i++) {
+      const c = i === 0 ? cmds : [];
+      for (const b of this.bots) if (b) c.push(...b(this.s));
+      step(this.s, c);
+      evs.push(...this.s.ev);
+    }
+    const snap = snapshot(this.s);
+    snap.ev = evs;
+    const msg = JSON.stringify({ t: 'snap', s: snap });
     for (const ws of this.socks) if (ws && ws.readyState === 1) ws.send(msg);
     if (this.s.over >= 0) this.stop();
   }
   cmd(side, c) { if (!this.ended) this.q.push([side, c]); }
+  setSpeed(v) { if (this.bots.some(Boolean) && (v === 1 || v === 2 || v === 3)) this.speed = v; } // PVP fica sempre em 1x
   leave(side) {
     if (this.ended) return;
     const other = this.socks[1 - side];
@@ -97,6 +107,7 @@ wss.on('connection', (ws, req) => {
     if (!ws.game || ++ws.cmdCount > 30) return;
     let m;
     try { m = JSON.parse(data); } catch { return; }
+    if (m && m.t === 'speed') { ws.game.setSpeed(Number(m.v)); return; }
     if (m && m.t === 'cmd' && m.c && typeof m.c === 'object') {
       const k = Number(m.c.k);
       ws.game.cmd(ws.side, { a: String(m.c.a).slice(0, 1), k: Number.isFinite(k) ? k : 0 });

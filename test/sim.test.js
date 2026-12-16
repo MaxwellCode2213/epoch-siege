@@ -66,3 +66,20 @@ assert.deepEqual(a, b, 'simulação não determinística');
 console.log('partida 1:', JSON.stringify(a));
 for (const seed of [1, 2, 3, 4, 5]) console.log('seed', seed, JSON.stringify(play(seed)));
 console.log('OK');
+
+// ---- Prioridade de alvo: com guerreiro inimigo à frente, a base NUNCA é atacada ----
+{
+  const s = newState(9);
+  const BX = 1600 - 90;
+  // atirador (alcance 150) do jogador 0 já a menos de 150 da base inimiga, e um inimigo recém-saído da base, fora do alcance
+  s.u.push({ id: 1, o: 0, k: 1, e: 0, x: BX - 120, hp: 9999, mhp: 9999, cd: 0, a: 0 });
+  s.u.push({ id: 2, o: 1, k: 0, e: 0, x: BX - 20, hp: 9999, mhp: 9999, cd: 99, a: 0 });
+  const hp0 = s.p[1].hp;
+  for (let i = 0; i < 20; i++) step(s, []);
+  assert.equal(s.p[1].hp, hp0, 'base foi atacada com guerreiro inimigo à frente');
+  // sem nenhum guerreiro inimigo, a base passa a ser alvo
+  s.u = s.u.filter((u) => u.o === 0);
+  for (let i = 0; i < 90; i++) step(s, []);
+  assert.ok(s.p[1].hp < hp0, 'sem inimigos, a base deveria ser atacada');
+  console.log('prioridade de alvo OK');
+}
