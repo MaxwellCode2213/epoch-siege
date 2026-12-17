@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { newState, step } from '../shared/sim.js';
-import { TUR_COST, TUR_MAX, TUR_TIER, turCost, C, M, BOT_DIFF, BOT_EVO_AT, TICK, ERAS, NE } from '../shared/data.js';
+import { makeBot } from '../server/bot.js';
+import { SLOT_COST, TUR_COST, TUR_MAX, TUR_TIER, turCost, C, M, BOT_DIFF, BOT_EVO_AT, TICK, ERAS, NE } from '../shared/data.js';
 
 // --- custos: fraca/média/forte, cada uma o DOBRO da anterior, em todas as eras
 assert.equal(TUR_MAX, 4);
@@ -14,31 +15,49 @@ for (let e = 0; e < NE; e++) {
 assert.deepEqual(TUR_COST, [100, 200, 400]);
 assert.ok(TUR_TIER[2].dmg > TUR_TIER[1].dmg && TUR_TIER[1].dmg > TUR_TIER[0].dmg);
 
-// --- compra separada da evolução, torre guarda a era em que foi comprada, 4 slots, substituição
+const near = (a, b, m) => assert.ok(Math.abs(a - b) <= 3, `${m || 'ouro'}: ${a} vs ${b}`);   // a renda passiva soma ouro a cada tick
+// --- slots comprados à parte, torre escolhida e posicionada, venda por 50%, evolução não compra nada
 {
   const s = newState(3); const p = s.p[0];
   p.g = 100000;
-  step(s, [[0, { a: 'u', k: 2 }]]);
-  assert.deepEqual(p.tr, [{ e: 0, t: 2 }]);
-  assert.equal(p.g, 100000 - turCost(0, 2) + Math.floor(p.g * 0) , 'cobrou o custo da torre forte');
+  assert.equal(p.sl, 0, 'começa sem slots');
+  step(s, [[0, { a: 'u', k: 2, i: 0 }]]);
+  assert.deepEqual(p.tr, [null, null, null, null], 'sem slot comprado não constrói torre');
+  const g0 = p.g;
+  step(s, [[0, { a: 'y' }]]);
+  assert.equal(p.sl, 1); near(p.g, g0 - SLOT_COST[0], 'slot 1 custou o preço fixo');
+  step(s, [[0, { a: 'u', k: 2, i: 1 }]]);
+  assert.equal(p.tr[1], null, 'slot 2 ainda não foi comprado');
+  step(s, [[0, { a: 'u', k: 2, i: 0 }]]);
+  assert.deepEqual(p.tr[0], { e: 0, t: 2 });
   p.xp = 99999; step(s, [[0, { a: 'e' }]]);
-  assert.equal(p.e, 1); assert.equal(p.tr.length, 1, 'evoluir NÃO compra torre');
-  assert.deepEqual(p.tr[0], { e: 0, t: 2 }, 'torre antiga continua da era antiga');
-  for (let i = 0; i < 5; i++) step(s, [[0, { a: 'u', k: 0 }]]);
-  assert.equal(p.tr.length, 4, 'máximo de 4 slots');
-  const before = p.g;
-  step(s, [[0, { a: 'u', k: 0 }]]);               // cheio e a nova (era 1 fraca) não é melhor que a mais fraca? É melhor que era0 fraca? não há era0 fraca
-  const piorAntes = p.tr.map((x) => M[x.e] * TUR_TIER[x.t].dmg);
-  assert.equal(p.tr.length, 4);
-  p.g = 100000; const g0 = p.g;
-  step(s, [[0, { a: 'u', k: 2 }]]);                // forte da era 1 substitui a mais fraca e devolve 50%
-  assert.equal(p.tr.length, 4);
-  assert.ok(p.tr.some((x) => x.e === 1 && x.t === 2));
-  assert.ok(p.g > g0 - turCost(1, 2), 'houve reembolso da torre substituída');
-  assert.ok(before >= 0 && piorAntes.length === 4);
+  assert.equal(p.e, 1); assert.deepEqual(p.tr[0], { e: 0, t: 2 }, 'evoluir NÃO muda nem compra torre; a antiga continua da era antiga');
+  for (let i = 0; i < 6; i++) step(s, [[0, { a: 'y' }]]);
+  assert.equal(p.sl, TUR_MAX, 'máximo de 4 slots');
+  step(s, [[0, { a: 'u', k: 0, i: 3 }]]);          // posição escolhida: slot 4
+  assert.deepEqual(p.tr[3], { e: 1, t: 0 }); assert.equal(p.tr[1], null);
+  // troca num slot ocupado só se a nova for mais forte; devolve 50%
+  const gA = p.g; step(s, [[0, { a: 'u', k: 0, i: 0 }]]);
+  assert.deepEqual(p.tr[0], { e: 0, t: 2 }, 'fraca da era 1 não substitui a forte da era 0'); near(p.g, gA);
+  step(s, [[0, { a: 'u', k: 2, i: 3 }]]);
+  assert.deepEqual(p.tr[3], { e: 1, t: 2 });
+  near(p.g, gA - turCost(1, 2) + Math.floor(turCost(1, 0) * 0.5), 'trocar devolve 50% da antiga');
+  // vender
+  const gB = p.g; step(s, [[0, { a: 'v', i: 3 }]]);
+  assert.equal(p.tr[3], null); assert.equal(p.sl, 4, 'o slot continua seu');
+  near(p.g, gB + Math.floor(turCost(1, 2) * 0.5), 'venda devolve metade do preço');
+  step(s, [[0, { a: 'v', i: 3 }]]); near(p.g, gB + Math.floor(turCost(1, 2) * 0.5), 'vender slot vazio não paga nada');
 }
-// torre sem ouro não compra
-{ const s = newState(4); s.p[0].g = 10; step(s, [[0, { a: 'u', k: 0 }]]); assert.equal(s.p[0].tr.length, 0); }
+// sem ouro não compra slot nem torre
+{ const s = newState(4); s.p[0].g = 10; step(s, [[0, { a: 'y' }]]); assert.equal(s.p[0].sl, 0); s.p[0].sl = 1; step(s, [[0, { a: 'u', k: 0, i: 0 }]]); assert.equal(s.p[0].tr[0], null); }
+
+// --- o bot ganha EXP passivo e evolui sozinho, mesmo sem matar ninguém
+{
+  const s = newState(6); s.p[1].xe = 1; s.p[0].hp = 1e9; s.p[1].hp = 1e9;
+  const think = makeBot(1, () => 0.5, 1, 0);
+  for (let i = 0; i < 700 * TICK && s.over < 0; i++) { s.p[1].g = Math.max(s.p[1].g, 0); step(s, think(s)); s.u = []; }
+  assert.ok(s.p[1].e >= 2, `bot evoluiu sozinho até a era ${s.p[1].e + 1} em ~11 min sem combate`);
+}
 
 // --- dificuldade: Normal = mesmos stats; Difícil = +20% dano; Super = +20% dano e evolução 20% mais rápida
 assert.deepEqual(BOT_DIFF.map((d) => [d.dm, d.evo]), [[1, 1], [1.2, 1], [1.2, 1.2]]);

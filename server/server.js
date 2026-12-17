@@ -40,7 +40,7 @@ class Game {
     this.socks = socks;       // [ws|null, ws|null]
     this.bots = bots;         // [fn|null, fn|null]
     this.s = newState((Math.random() * 2 ** 31) | 0);
-    if (bots.some(Boolean)) { const d = BOT_DIFF[diff]; this.s.p[1].dm = d.dm; this.s.p[1].xm = d.evo; } // bônus do bot
+    if (bots.some(Boolean)) { const d = BOT_DIFF[diff]; this.s.p[1].dm = d.dm; this.s.p[1].xm = d.evo; this.s.p[1].xe = d.evo; } // bônus do bot
     this.q = [];
     this.next = Date.now();
     this.ended = false;
@@ -122,7 +122,8 @@ wss.on('connection', (ws, req) => {
     if (m && m.t === 'speed') { ws.game.setSpeed(ws.side, Number(m.v)); return; }
     if (m && m.t === 'cmd' && m.c && typeof m.c === 'object') {
       const k = Number(m.c.k);
-      ws.game.cmd(ws.side, { a: String(m.c.a).slice(0, 1), k: Number.isFinite(k) ? k : 0 });
+      const i = Number(m.c.i);
+      ws.game.cmd(ws.side, { a: String(m.c.a).slice(0, 1), k: Number.isFinite(k) ? k : 0, i: Number.isFinite(i) ? i : 0 });
     }
   });
   ws.on('close', () => {

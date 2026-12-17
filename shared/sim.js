@@ -3,7 +3,7 @@
 
 import {
   DT, BASE_X, BASE_R, QUEUE_MAX, NE, M, C, EVO_XP, BASE_HP, START_GOLD, INCOME,
-  GOLD_MULT, XP_K, TUR_MAX, TUR_TIER, turCost, turPower, TUR_REFUND, TUR_RANGE, TUR_CD, TUR_DMG, SP_START, SP_CD,
+  GOLD_MULT, XP_K, TUR_MAX, TUR_TIER, turCost, turPower, TUR_REFUND, SLOT_COST, botXpRate, TUR_RANGE, TUR_CD, TUR_DMG, SP_START, SP_CD,
   SPECIALS, STAT, DEF_CAP, UP, UP_MAX, upCost, ceilSafe,
 } from './data.js';
 
@@ -17,7 +17,7 @@ export function rand(s) {
 }
 
 function newPlayer() {
-  return { g: START_GOLD, gf: 0, xp: 0, e: 0, hp: BASE_HP[0], q: [], tr: [], tcd: [0, 0, 0, 0], dm: 1, xm: 1, sp: SP_START, up: { u: 0, t: 0, g: 0 } };
+  return { g: START_GOLD, gf: 0, xp: 0, e: 0, hp: BASE_HP[0], q: [], sl: 0, tr: [null, null, null, null], tcd: [0, 0, 0, 0], dm: 1, xm: 1, xe: 0, sp: SP_START, up: { u: 0, t: 0, g: 0 } };
 }
 
 export function newState(seed = 1) {
@@ -72,17 +72,23 @@ function applyCmd(s, o, c) {
       s.ev.push({ e: 'v', o, ee: p.e });
       return;
     }
-    case 'u': { // comprar torre da ERA ATUAL: k = 0 fraca, 1 média, 2 forte (custo e slot próprios)
-      const t = c.k | 0;
-      if (t < 0 || t > 2) return;
+    case 'y': { // comprar o PRÓXIMO slot de torre (ordem fixa, custo próprio)
+      if (p.sl >= TUR_MAX) return;
+      const cost = SLOT_COST[p.sl];
+      if (p.g < cost) return;
+      p.g -= cost;
+      s.ev.push({ e: 'y', o, i: p.sl });
+      p.sl += 1;
+      return;
+    }
+    case 'u': { // construir torre da ERA ATUAL num slot já comprado: k = 0 fraca, 1 média, 2 forte; i = slot
+      const t = c.k | 0, slot = c.i | 0;
+      if (t < 0 || t > 2 || slot < 0 || slot >= p.sl) return;
       const cost = turCost(p.e, t);
       const nova = { e: p.e, t };
-      let slot = p.tr.length;
+      const velha = p.tr[slot];
       let refund = 0;
-      if (slot >= TUR_MAX) { // slots cheios: troca a torre mais fraca, só se a nova for mais forte
-        slot = 0;
-        for (let i = 1; i < p.tr.length; i++) if (turPower(p.tr[i]) < turPower(p.tr[slot])) slot = i;
-        const velha = p.tr[slot];
+      if (velha) { // slot ocupado: troca, só se a nova for mais forte (senão venda antes); devolve 50% da antiga
         if (turPower(nova) <= turPower(velha)) return;
         refund = Math.floor(turCost(velha.e, velha.t) * TUR_REFUND);
       }
@@ -91,6 +97,15 @@ function applyCmd(s, o, c) {
       p.tr[slot] = nova;
       p.tcd[slot] = 0;
       s.ev.push({ e: 'w', o, i: slot, ee: nova.e, tt: t });
+      return;
+    }
+    case 'v': { // vender a torre de um slot por 50% do que custou (o slot continua seu, vazio)
+      const slot = c.i | 0, velha = p.tr[slot];
+      if (slot < 0 || slot >= p.sl || !velha) return;
+      const refund = Math.floor(turCost(velha.e, velha.t) * TUR_REFUND);
+      p.g += refund;
+      p.tr[slot] = null;
+      s.ev.push({ e: 'z', o, i: slot, g: refund });
       return;
     }
     case 'x': { // upgrade: k 0 = unidades, 1 = torretas, 2 = economia
@@ -182,6 +197,7 @@ export function step(s, cmds = []) {
     const whole = Math.floor(p.gf);
     if (whole > 0) { p.g += whole; p.gf -= whole; }
     p.sp = Math.max(0, p.sp - DT);
+    if (p.xe > 0) p.xp += botXpRate(p.e, p.xe) * DT;   // EXP passivo do bot (segue o cronograma de evolução)
     const it = p.q[0];
     if (it) {
       it.t += DT;
@@ -244,7 +260,9 @@ export function step(s, cmds = []) {
   for (let o = 0; o < 2; o++) {
     const p = s.p[o], d = dirOf(o);
     for (let i = 0; i < p.tr.length; i++) {
-      const tw = p.tr[i], tier = TUR_TIER[tw.t];
+      const tw = p.tr[i];
+      if (!tw) continue;
+      const tier = TUR_TIER[tw.t];
       const range = TUR_RANGE * tier.range * (1 + UP.t.range * p.up.t);
       const dmg = TUR_DMG * M[tw.e] * tier.dmg * (1 + UP.t.dmg * p.up.t);
       p.tcd[i] = Math.max(0, p.tcd[i] - DT);
@@ -275,7 +293,7 @@ export function snapshot(s) {
     tm: s.tm,
     over: s.over,
     p: s.p.map((p) => ({
-      g: p.g, xp: p.xp, e: p.e, hp: Math.max(0, Math.round(p.hp)), tr: p.tr.map((x) => [x.e, x.t]),
+      g: p.g, xp: p.xp, e: p.e, hp: Math.max(0, Math.round(p.hp)), sl: p.sl, tr: p.tr.map((x) => (x ? [x.e, x.t] : null)),
       sp: Math.round(p.sp * 10) / 10,
       up: [p.up.u, p.up.t, p.up.g],
       q: p.q.map((q) => [q.k, q.e, Math.round(q.t * 100) / 100]),

@@ -1,5 +1,5 @@
 // Bot simples para testar sozinho. Usa a mesma interface de comandos dos jogadores.
-import { TICK, BOT_DIFF, BOT_EVO_AT, STAT, EVO_XP, TUR_MAX, turCost, NE, UP_MAX, upCost } from '../shared/data.js';
+import { TICK, BOT_DIFF, BOT_EVO_AT, STAT, EVO_XP, TUR_MAX, SLOT_COST, turCost, NE, UP_MAX, upCost } from '../shared/data.js';
 
 export function makeBot(o, rnd = Math.random, level = 1, diff = 0) {
   const evo = BOT_DIFF[diff].evo;
@@ -10,9 +10,13 @@ export function makeBot(o, rnd = Math.random, level = 1, diff = 0) {
     const me = s.p[o];
     const out = [];
     if (me.e < NE - 1 && me.xp >= EVO_XP[me.e + 1] && s.tm >= (BOT_EVO_AT[me.e + 1] * TICK) / evo) out.push({ a: 'e' });
-    // torres: abre mais slots conforme avança de era, comprando o MELHOR tipo que o ouro permite com folga
-    if (me.tr.length < Math.min(TUR_MAX, 1 + Math.floor(me.e / 2))) {
-      for (let t = 2; t >= 0; t--) if (me.g >= turCost(me.e, t) * 1.5) { out.push({ a: 'u', k: t }); break; }
+    // torres: compra slots conforme avança de era e constrói o MELHOR tipo que o ouro permite com folga
+    const want = Math.min(TUR_MAX, 1 + Math.floor(me.e / 2));
+    if (me.sl < want) {
+      if (me.g >= SLOT_COST[me.sl] * 1.4) out.push({ a: 'y' });
+    } else {
+      const empty = me.tr.findIndex((x, i) => i < me.sl && !x);
+      if (empty >= 0) for (let t = 2; t >= 0; t--) if (me.g >= turCost(me.e, t) * 1.5) { out.push({ a: 'u', k: t, i: empty }); break; }
     }
     // upgrades quando sobra ouro
     const type = Math.floor(rnd() * 3), key = ['u', 't', 'g'][type];

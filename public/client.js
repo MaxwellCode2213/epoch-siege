@@ -1,6 +1,6 @@
 // Epoch Siege - cliente: rede, HUD e renderização.
 import {
-  W, BASE_X, STAT, ERAS, EVO_XP, TUR_MAX, TUR_TIER, TUR_DMG, TUR_RANGE, TUR_CD, turCost, C, M, SPECIALS, BASE_HP, QUEUE_MAX, NE, UP, UP_MAX, upCost,
+  W, BASE_X, STAT, ERAS, EVO_XP, TUR_MAX, TUR_TIER, TUR_DMG, TUR_RANGE, TUR_CD, SLOT_COST, turCost, C, M, SPECIALS, BASE_HP, QUEUE_MAX, NE, UP, UP_MAX, upCost,
 } from '/shared/data.js';
 import { SIDE, drawBackground, drawUnit, UNIT_H, drawBase, turretPos, drawIcon, drawTurretIcon } from './draw.js';
 
@@ -18,10 +18,15 @@ const BOOM = ['#ff9a3c', '#e8d9b0', '#c59bff', '#ff8a2a', '#ffd24a', '#ffb347', 
 
 // ---------- escala da tela ----------
 function fit() {
-  const s = Math.min(innerWidth / SW, innerHeight / SH);
+  // visualViewport = área realmente visível (no celular a barra do navegador pode cobrir parte de innerHeight e cortar o topo)
+  const vv = window.visualViewport, w = vv ? vv.width : innerWidth, h = vv ? vv.height : innerHeight;
+  const s = Math.min(w / SW, h / SH);
   stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+  stage.style.left = `${(vv ? vv.offsetLeft : 0) + w / 2}px`; stage.style.top = `${(vv ? vv.offsetTop : 0) + h / 2}px`;
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250));
+if (window.visualViewport) { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
+fit();
 
 // ---------- rede ----------
 let botMode = false;
@@ -59,9 +64,9 @@ document.querySelectorAll('#speed button').forEach((x) => {
   x.onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'speed', v: Number(x.dataset.v) })); };
 });
 function closeWs() { if (ws) { ws.onclose = null; ws.close(); ws = null; } }
-function cmd(a, k = 0) { if (ws && ws.readyState === 1 && playing) ws.send(JSON.stringify({ t: 'cmd', c: { a, k } })); }
+function cmd(a, k = 0, i = 0) { if (ws && ws.readyState === 1 && playing) ws.send(JSON.stringify({ t: 'cmd', c: { a, k, i } })); }
 
-function resetLocal() { S = null; fx.length = 0; floats.length = 0; lastOver = -1; shake = 0; screenFlash = 0; slotKey = ['', '', '', '', '']; }
+function resetLocal() { selSlot = -1; S = null; fx.length = 0; floats.length = 0; lastOver = -1; shake = 0; screenFlash = 0; slotKey = ['', '', '', '', '']; }
 
 function showMsg(title, text) {
   $('overlay').classList.remove('hide');
@@ -76,7 +81,32 @@ $('btnBack').onclick = () => { closeWs(); playing = false; $('msgBox').hidden = 
 
 // ---------- HUD ----------
 const unitBtns = [];
-let menuEra = -1, btnTurs = [], tInfo, btnEvo, btnSp, btnUp = [];
+let menuEra = -1, btnTurs = [], slotBtns = [], btnSell, btnEvo, btnSp, btnUp = [];
+let selSlot = -1;                 // slot de torre escolhido (onde a próxima torre será construída)
+const SELL = 0.5;
+// Slot-alvo: o escolhido, ou o primeiro vazio entre os comprados
+function targetSlot(me) {
+  if (selSlot >= 0 && selSlot < me.sl) return selSlot;
+  const f = me.tr.findIndex((x, i) => i < me.sl && !x);
+  return f;
+}
+const pw = (x) => M[x[0]] * TUR_TIER[x[1]].dmg;
+function buildTur(t) {
+  const me = S && S.p[side]; if (!me) return;
+  if (me.sl === 0) { toast('Compre um slot primeiro', '#ffd27a'); return; }
+  const i = targetSlot(me);
+  if (i < 0) { toast('Todos os slots estão cheios: escolha um para trocar', '#ffd27a'); return; }
+  selSlot = i; cmd('u', t, i);
+}
+function slotClick(i) {
+  const me = S && S.p[side]; if (!me) return;
+  if (i < me.sl) selSlot = selSlot === i ? -1 : i;
+  else if (i === me.sl) { cmd('y'); selSlot = i; }   // próximo slot: compra e já seleciona
+}
+function sellSel() {
+  const me = S && S.p[side]; if (!me) return;
+  if (selSlot >= 0 && me.tr[selSlot]) cmd('v', 0, selSlot);
+}
 function el(tag, cls, txt) { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
 function iconCanvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return c; }
 function unitIcon(c, e, k, o) {
@@ -111,12 +141,20 @@ function buildMenu() {
   for (let t = 0; t < 3; t++) {
     const b = el('button', 'btn tur');
     const ti = TUR_TIER[t];
-    b.title = `${ERAS[e].turrets[t]}\nDano ${Math.round(TUR_DMG * M[e] * ti.dmg)} por tiro · alcance ${Math.round(TUR_RANGE * ti.range)} · a cada ${(TUR_CD * ti.cd).toFixed(2)}s\nUsa 1 dos ${TUR_MAX} slots. Se os slots estiverem cheios, substitui a torre mais fraca (devolve 50% do custo dela) quando a nova for mais forte.`;
+    b.title = `${ERAS[e].turrets[t]}\nDano ${Math.round(TUR_DMG * M[e] * ti.dmg)} por tiro · alcance ${Math.round(TUR_RANGE * ti.range)} · a cada ${(TUR_CD * ti.cd).toFixed(2)}s\nÉ construída no slot escolhido (ou no primeiro vazio). Em um slot ocupado, troca só se a nova for mais forte e devolve 50% da antiga.`;
     b.append(el('span', 'hk', String(5 + t)), iconCanvas(104, 104, (c) => drawTurretIcon(c, e, t)), el('span', 'nm', ERAS[e].turrets[t]), el('span', 'cs', String(turCost(e, t))));
-    b.onclick = () => cmd('u', t);
+    b.onclick = () => buildTur(t);
     r2.append(b); btnTurs.push(b);
   }
-  tInfo = el('div', 'tinfo'); r2.append(tInfo, el('div', 'sep'));
+  // slots: 4 plataformas (comprar em ordem), escolher onde construir, vender
+  const grid = el('div', 'slgrid'); slotBtns = [];
+  for (let i = 0; i < TUR_MAX; i++) {
+    const b = el('button', 'sl'); b.onclick = () => slotClick(i);
+    grid.append(b); slotBtns.push(b);
+  }
+  btnSell = el('button', 'btn sell'); btnSell.append(el('span', 'hk', 'V'), el('span', 'nm', 'Vender torre'), el('span', 'cs', ''));
+  btnSell.onclick = sellSel;
+  r2.append(grid, btnSell, el('div', 'sep'));
   btnUp = [];
   const tips = [
     `Treinamento: +${UP.u.hp * 100}% vida, +${UP.u.dmg * 100}% ataque e +${UP.u.def * 100}% defesa por nível, em todas as unidades.`,
@@ -144,17 +182,33 @@ function updateHud() {
   const last = me.e >= NE - 1, nextXp = last ? 0 : EVO_XP[me.e + 1];
   $('evoNeed').textContent = last ? 'era máxima' : `/ ${nextXp} para evoluir`;
   unitBtns.forEach((b, k) => b.classList.toggle('off', me.g < STAT[me.e][k].cost || me.q.length >= QUEUE_MAX));
-  tInfo.innerHTML = `Torres<b>${me.tr.length}/${TUR_MAX}</b>`;
+  if (selSlot >= me.sl) selSlot = -1;
+  const tgt = targetSlot(me);
   btnTurs.forEach((b, t) => {
-    const cost = turCost(me.e, t), full = me.tr.length >= TUR_MAX;
-    let can = me.g >= cost;
-    if (full) { // cheio: só vale se substituir uma torre mais fraca (e conta o reembolso)
-      const pw = (x) => M[x[0]] * TUR_TIER[x[1]].dmg;
-      let w = me.tr[0]; for (const x of me.tr) if (pw(x) < pw(w)) w = x;
-      can = pw([me.e, t]) > pw(w) && me.g + Math.floor(turCost(w[0], w[1]) * 0.5) >= cost;
+    const cost = turCost(me.e, t);
+    let can = tgt >= 0 && me.g >= cost;
+    if (tgt >= 0 && me.tr[tgt]) { // slot ocupado: só troca por uma torre mais forte (conta o reembolso de 50%)
+      const old = me.tr[tgt];
+      can = pw([me.e, t]) > pw(old) && me.g + Math.floor(turCost(old[0], old[1]) * SELL) >= cost;
     }
     b.classList.toggle('off', !can);
   });
+  slotBtns.forEach((b, i) => {
+    const tw = me.tr[i], locked = i >= me.sl, next = i === me.sl;
+    const key = `${locked ? (next ? 'n' : 'l') : tw ? tw.join('') : 'e'}|${selSlot === i}|${next && me.g < SLOT_COST[i]}`;
+    if (b.dataset.k === key) return;
+    b.dataset.k = key; b.innerHTML = '';
+    b.className = 'sl' + (locked ? ' lock' : '') + (selSlot === i ? ' sel' : '') + (next && me.g >= SLOT_COST[i] ? ' buy' : '') + (locked && !(next && me.g >= SLOT_COST[i]) ? ' off' : '');
+    b.title = locked ? (next ? `Comprar slot ${i + 1} por ${SLOT_COST[i]} de ouro` : `Slot ${i + 1}: compre os anteriores primeiro (${SLOT_COST[i]} de ouro)`)
+      : tw ? `Slot ${i + 1}: ${ERAS[tw[0]].turrets[tw[1]]}\nClique para escolher este slot` : `Slot ${i + 1} vazio: escolha uma torre (5-7) para construir aqui`;
+    if (locked) b.append(el('span', 'sn', String(i + 1)), el('span', 'sc', String(SLOT_COST[i])));
+    else if (tw) b.append(el('span', 'sn', String(i + 1)), iconCanvas(104, 104, (c) => drawTurretIcon(c, tw[0], tw[1])));
+    else b.append(el('span', 'sn', String(i + 1)), el('span', 'sc', 'vazio'));
+  });
+  const stw = selSlot >= 0 ? me.tr[selSlot] : null;
+  btnSell.classList.toggle('off', !stw);
+  btnSell.querySelector('.cs').textContent = stw ? `+${Math.floor(turCost(stw[0], stw[1]) * SELL)}` : '—';
+  btnSell.querySelector('.nm').textContent = stw ? ERAS[stw[0]].turrets[stw[1]] : 'Vender (escolha um slot)';
   setBtn(btnEvo, last ? 'Era máxima' : `Evoluir: ${ERAS[me.e + 1].name}`, last ? '—' : `${nextXp} EXP`);
   const canEvo = !last && me.xp >= nextXp;
   btnEvo.classList.toggle('off', !canEvo); btnEvo.classList.toggle('ready', canEvo);
@@ -186,7 +240,12 @@ addEventListener('keydown', (e) => {
   if (k >= '1' && k <= '4') cmd('t', Number(k) - 1);
   else if (k === 'q') cmd('c');
   else if (k === 'e') cmd('e');
-  else if (k >= '5' && k <= '7') cmd('u', Number(k) - 5);
+  else if (k >= '5' && k <= '7') buildTur(Number(k) - 5);
+  else if (k === 'v') sellSel();
+  else if (k === 'b') slotClick(S ? S.p[side].sl : 0);          // B: comprar o próximo slot
+  else if (k === ',' || k === '.') { // alternar o slot escolhido
+    const me = S && S.p[side]; if (me && me.sl) { const d = k === '.' ? 1 : -1; selSlot = ((selSlot < 0 ? (d > 0 ? -1 : 0) : selSlot) + d + me.sl) % me.sl; }
+  }
   else if (k === 's') cmd('s');
   else if (k === 'z') cmd('x', 0);
   else if (k === 'x') cmd('x', 1);
@@ -229,6 +288,12 @@ function onSnap() {
     } else if (ev.e === 'w') {
       fx.push({ k: 'ring', x: BASE_X[ev.o], t, life: 0.5, o: ev.o });
       if (ev.o === side) toast(ERAS[ev.ee].turrets[ev.tt], '#ffd27a');
+    } else if (ev.e === 'y') {
+      fx.push({ k: 'ring', x: BASE_X[ev.o], t, life: 0.5, o: ev.o });
+      if (ev.o === side) toast(`Slot ${ev.i + 1} comprado`, '#7ef0a8');
+    } else if (ev.e === 'z') {
+      fx.push({ k: 'ring', x: BASE_X[ev.o], t, life: 0.4, o: ev.o });
+      if (ev.o === side) toast(`Torre vendida +${ev.g}`, '#ffd24a');
     } else if (ev.e === 'x') {
       fx.push({ k: 'ring', x: BASE_X[ev.o], t, life: 0.7, o: ev.o });
       if (ev.o === side) toast(`${UP[ev.type].name} nível ${ev.lvl}`, '#7ef0a8');
@@ -258,7 +323,7 @@ function frame() {
   for (let o = 0; o < 2; o++) {
     const p = S ? S.p[o] : { e: 0, hp: BASE_HP[0], tr: [] };
     for (let i = 0; i < 4; i++) flash[o][i] = Math.max(0, flash[o][i] - 0.08);
-    drawBase(ctx, o, p.e, t, p.hp / BASE_HP[p.e], p.tr, flash[o], G);
+    drawBase(ctx, o, p.e, t, p.hp / BASE_HP[p.e], p.tr, flash[o], G, p.sl || 0, o === side ? (selSlot >= 0 ? selSlot : (S ? targetSlot(p) : -1)) : -1);
     const bx = BASE_X[o], by = G - 345, bw = 170, f = Math.max(0, p.hp / BASE_HP[p.e]);
     ctx.fillStyle = 'rgba(8,14,24,.78)'; ctx.fillRect(bx - bw / 2 - 3, by - 3, bw + 6, 22);
     ctx.fillStyle = f > 0.5 ? '#6be37d' : f > 0.25 ? '#f2d04a' : '#ef5350'; ctx.fillRect(bx - bw / 2, by, bw * f, 16);

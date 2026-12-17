@@ -63,7 +63,7 @@ button.big:hover { filter: brightness(1.1); }
 .keys b { color: #cfe0ff; }
 
 #queue { position: relative; }
-#speed { position: absolute; top: 8px; right: 12px; display: flex; align-items: center; gap: 4px; font-size: 11px; color: #9fb2cf; }
+#speed { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 8px; font-size: 11px; color: #9fb2cf; }
 #speed[hidden] { display: none; }
 #speed button { font: inherit; font-size: 12px; font-weight: bold; padding: 3px 9px; border-radius: 7px; border: 1px solid #46618f; background: #15233f; color: #cfe0ff; cursor: pointer; }
 #speed button.on { background: #2fd3c4; color: #052a27; border-color: #2fd3c4; }
@@ -73,8 +73,23 @@ button.big:hover { filter: brightness(1.1); }
 .diffrow .diff { flex: 1; font-size: 15px; padding: 12px 6px; }
 #speedMsg { color: #ffd27a; font-weight: bold; margin-right: 4px; }
 #speed button.pend { background: #ffd27a; color: #3a2a00; border-color: #ffd27a; animation: pulse 1s infinite alternate; }
-.btn.tur { width: 96px; }
+.btn.tur { width: 88px; }
 .btn.tur .nm { font-size: 10px; min-height: 24px; }
 .btn.tur canvas { width: 46px; height: 46px; }
-.tinfo { align-self: center; font-size: 11px; line-height: 1.25; color: #9fb2cf; text-align: center; width: 62px; }
-.tinfo b { display: block; font-size: 15px; color: #fff; }
+.btn.mini { width: 94px; }
+#menu .mrow:nth-child(2) .btn.mini { width: 94px; }
+/* slots de torre: grade 2x2 + botão de vender */
+.slgrid { display: grid; grid-template-columns: 46px 46px; grid-auto-rows: 46px; gap: 4px; align-self: center; }
+.sl { position: relative; padding: 0; border-radius: 9px; border: 2px dashed #5a7099; background: #101a2e; color: #9fb2cf; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+.sl canvas { width: 34px; height: 34px; margin-top: 4px; }
+.sl .sn { position: absolute; top: 1px; left: 4px; font-size: 10px; color: #a8b9d6; }
+.sl .sc { font-size: 11px; font-weight: bold; color: #ffd24a; }
+.sl:not(.lock) .sc { color: #7f93b3; font-weight: normal; font-size: 10px; }
+.sl.lock { border-style: solid; background: #1a1f2c; }
+.sl.lock::before { content: '🔒'; font-size: 13px; margin-bottom: -1px; }
+.sl.buy { border-color: #ffd24a; box-shadow: 0 0 8px #ffd24a88; animation: pulse 1s infinite alternate; }
+.sl.off { filter: grayscale(.9) brightness(.65); cursor: not-allowed; }
+.sl.sel { border: 2px solid #58ffd1; background: #123a3d; box-shadow: 0 0 10px #58ffd1aa; }
+.btn.sell { width: 70px; }
+.btn.sell .nm { font-size: 10px; min-height: 40px; }
+.btn.sell .cs { font-size: 15px; }

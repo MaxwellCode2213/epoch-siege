@@ -35,7 +35,9 @@ export const TUR_TIER = [
 ];
 export const turCost = (era, tier) => Math.round(TUR_COST[tier] * C[era]);
 export const turPower = (t) => M[t.e] * TUR_TIER[t.t].dmg;   // para comparar torres (substituição)
-export const TUR_REFUND = 0.5;             // ao substituir uma torre antiga, devolve 50% do que ela custou
+export const TUR_REFUND = 0.5;             // vender ou substituir uma torre devolve 50% do que ela custou
+// Slots: começam todos bloqueados e são comprados em ordem. O custo é fixo (não depende da era).
+export const SLOT_COST = [100, 250, 500, 1000];
 export const TUR_RANGE = 290;
 export const TUR_CD = 0.9;
 export const TUR_DMG = 5;        // * M[era]
@@ -133,3 +135,7 @@ export const BOT_DIFF = [
   { name: 'Super Difícil', dm: 1.2, evo: 1.2 },
 ];
 export const BOT_EVO_AT = [0, 210, 480, 820, 1250, 1750, 2350];   // segundos até liberar a era i (no Normal/Difícil)
+// O bot também ganha EXP "de graça" para acompanhar o cronograma mesmo sem matar ninguém (antes ele ficava preso na era 1
+// quando o jogador defendia bem). EXP/s = EVO_XP[e+1] / duração da era no cronograma * BOT_PASSIVE; os abates somam por cima.
+export const BOT_PASSIVE = 0.75;
+export const botXpRate = (e, evo) => (e >= NE - 1 ? 0 : (EVO_XP[e + 1] / ((BOT_EVO_AT[e + 1] - BOT_EVO_AT[e]) / evo)) * BOT_PASSIVE);

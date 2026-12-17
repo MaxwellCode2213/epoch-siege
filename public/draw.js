@@ -215,16 +215,27 @@ export function drawTurret(c, e, t, f, tm) {
   // selo de patente: 1, 2 ou 3 pontos
   for (let n = 0; n <= t; n++) { c.beginPath(); c.arc(-14 + n * 7, 20, 2.6, 0, TAU); c.fillStyle = TIER_COL[t]; c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke(); }
 }
-export function drawBase(c, o, e, tm, hpf, tur, flash, G) {
+export function drawBase(c, o, e, tm, hpf, tur, flash, G, sl = 4, sel = -1) {
   const d = o === 0 ? 1 : -1;
   c.save(); c.translate(BASE_X[o], G); c.scale(d, 1);
   c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(0, 3, 100, 11, 0, 0, TAU); c.fill();
   BASES[e](c, { tm, col: SIDE[o], dk: SIDE_D[o] });
   if (hpf < 0.5) for (let i = 0; i < 3; i++) { const t = (tm * 0.8 + i / 3) % 1; c.fillStyle = `rgba(40,40,40,${0.5 * (1 - t)})`; c.beginPath(); c.arc(-20 + i * 20, -170 - t * 70, 12 + t * 16, 0, TAU); c.fill(); }
   if (hpf < 0.25) { glow(c, 0, -150, 50, '#ff6a1e', 0.5 + 0.2 * Math.sin(tm * 14)); flame(c, -16, -150, 1.4, tm); flame(c, 22, -138, 1.2, tm + 1); }
-  for (let i = 0; i < tur.length; i++) {
+  for (let i = 0; i < TUR_POS.length; i++) {
+    if (i >= sl) continue;                      // slot ainda não comprado: não aparece
     const [tx, ty] = TUR_POS[i];
-    c.save(); c.translate(tx, ty); drawTurret(c, tur[i][0], tur[i][1], flash[i] || 0, tm); c.restore();
+    c.save(); c.translate(tx, ty);
+    if (!tur[i]) { // plataforma vazia, pronta para receber uma torre
+      c.setLineDash([5, 4]); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.55)'; c.fillStyle = 'rgba(20,30,50,.35)';
+      c.beginPath(); c.ellipse(0, 6, 24, 8, 0, 0, TAU); c.fill(); c.stroke(); c.setLineDash([]);
+    } else drawTurret(c, tur[i][0], tur[i][1], flash[i] || 0, tm);
+    if (i === sel) { // slot escolhido no menu
+      c.lineWidth = 3; c.strokeStyle = `rgba(88,255,209,${0.65 + 0.3 * Math.sin(tm * 6)})`;
+      c.beginPath(); c.ellipse(0, 6, 32, 11, 0, 0, TAU); c.stroke();
+      c.fillStyle = '#58ffd1'; c.beginPath(); c.moveTo(-6, -46); c.lineTo(6, -46); c.lineTo(0, -37); c.closePath(); c.fill();
+    }
+    c.restore();
   }
   c.restore();
 }
