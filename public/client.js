@@ -30,7 +30,7 @@ if (window.visualViewport) { visualViewport.addEventListener('resize', fit); vis
 fit();
 
 // ---------- rede ----------
-let botMode = false;
+let botMode = false, botDbg = null, bpOn = true;
 function connect(mode, room, diff = 0) {
   closeWs();
   Music.start(0);   // o clique que chamou connect() libera o áudio no navegador
@@ -38,7 +38,7 @@ function connect(mode, room, diff = 0) {
   ws = new WebSocket(url);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.t === 'snap') { S = m.s; setSpeedUi(m.v, m.rq); onSnap(); }
+    if (m.t === 'snap') { S = m.s; botDbg = m.d || null; setSpeedUi(m.v, m.rq); onSnap(); }
     else if (m.t === 'start') { side = m.side; playing = true; resetLocal(); botMode = !!m.bot; lastSpeed = 1; lastReq = -1; $('speed').hidden = false; $('speed3').hidden = !botMode; $('overlay').classList.add('hide'); $('hud').hidden = false; menuEra = -1; buildMenu(); }
     else if (m.t === 'wait') showMsg('Aguardando oponente…', `Sala "${m.room}". Abra outra aba com o mesmo código ou espere alguém entrar.`);
     else if (m.t === 'left') endGame('Oponente saiu', 'Você venceu por abandono.');
@@ -75,11 +75,11 @@ function showMsg(title, text) {
   $('menuBox').hidden = true; $('msgBox').hidden = false;
   $('msgTitle').textContent = title; $('msgText').textContent = text;
 }
-function endGame(title, text) { Music.stop(); playing = false; $('hud').hidden = true; showMsg(title, text); closeWs(); }
+function endGame(title, text) { Music.stop(); playing = false; $('botpanel').hidden = true; $('hud').hidden = true; showMsg(title, text); closeWs(); }
 
 document.querySelectorAll('.diff').forEach((x) => { x.onclick = () => connect('bot', 'x', Number(x.dataset.d)); });
 $('btnOnline').onclick = () => connect('pvp', $('room').value.trim() || 'public');
-$('btnBack').onclick = () => { closeWs(); playing = false; $('msgBox').hidden = true; $('menuBox').hidden = false; $('hud').hidden = true; };
+$('btnBack').onclick = () => { closeWs(); playing = false; $('botpanel').hidden = true; $('msgBox').hidden = true; $('menuBox').hidden = false; $('hud').hidden = true; };
 
 // ---------- HUD ----------
 const unitBtns = [];
@@ -244,6 +244,7 @@ volIn.oninput = () => { Music.setVolume(Number(volIn.value) / 100); if (Music.mu
 syncAudioUi();
 addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'm' && e.target.tagName !== 'INPUT' && !e.repeat) { Music.toggleMute(); syncAudioUi(); return; }
+  if (e.key.toLowerCase() === 'd' && e.target.tagName !== 'INPUT' && !e.repeat) { bpOn = !bpOn; bp.hidden = !(botMode && bpOn && botDbg); return; }
 });
 window.__music = Music;
 
@@ -264,6 +265,33 @@ addEventListener('keydown', (e) => {
   else if (k === 'x') cmd('x', 1);
   else if (k === 'c') cmd('x', 2);
 });
+
+// ---------- painel do bot (fase de testes): mostra o que o bot tem, produz e gasta, como se fosse um jogador ----------
+const bp = $('botpanel'), bpBody = $('bpBody'), DIFFN = ['Normal', 'Difícil', 'Super Difícil'];
+$('bpHide').onclick = () => { bp.classList.toggle('min'); $('bpHide').textContent = bp.classList.contains('min') ? '+' : '–'; };
+let bpLast = 0;
+function renderBotPanel() {
+  bp.hidden = !(botMode && bpOn && botDbg);
+  if (bp.hidden || bp.classList.contains('min')) return;
+  const t = performance.now(); if (t - bpLast < 250) return; bpLast = t;
+  const b = S.p[1 - side], d = botDbg, E = ERAS[b.e];
+  const need = b.e >= NE - 1 ? 0 : EVO_XP[b.e + 1];
+  const field = S.u.filter((u) => u[1] === 1 - side).length;
+  const sp = d.spent, row = (a, v) => `<div class="r"><span>${a}</span><span>${v}</span></div>`;
+  $('bpTitle').textContent = `Bot · ${DIFFN[d.diff]}`;
+  bpBody.innerHTML =
+    row('Ouro', `<b class="g">${b.g}</b> <span class="g">(+${d.rate.toFixed(1)}/s)</span>`) +
+    row('EXP', `<b class="x">${Math.floor(b.xp)}</b>${need ? ` / ${need}` : ' (máx.)'}`) +
+    row('Era', `<b>${b.e + 1}/${NE}</b> ${E.name}`) +
+    row('Base', `<b>${b.hp}</b> · Slots ${b.sl}/${TUR_MAX} · Melh. ${b.up.join('/')}`) +
+    row('Torres', b.tr.map((x) => (x ? ERAS[x[0]].turrets[x[1]].split(' ')[0] : '—')).join(' · ')) +
+    row('Fila / campo', `${b.q.length ? b.q.map((q) => ERAS[q[1]].units[q[0]].split(' ')[0]).join(', ') : 'vazia'} / ${field} unid.`) +
+    `<div class="sec">Produziu: ${E.units.map((n, k) => `${n.split(' ')[0]} <b>${d.made[k]}</b>`).join(' · ')}</div>` +
+    `<div>Gastou: unid. <b>${sp.u}</b> · torres <b>${sp.t}</b> · slots <b>${sp.s}</b> · melh. <b>${sp.x}</b></div>` +
+    `<div class="sec">Ameaça <b>${d.threat}</b> · <span class="m-${d.mode}">${d.mode}</span></div>` +
+    `<div>Plano: ${d.plan}</div>` +
+    `<div class="sec">${d.log.map((l) => `<div class="lg">${l}</div>`).join('') || '<div class="lg">sem compras ainda</div>'}</div>`;
+}
 
 // ---------- eventos -> efeitos locais ----------
 function toast(text, color) {
@@ -325,6 +353,7 @@ function onSnap() {
     const danger = 1 - Math.min(me.hp / BASE_HP[me.e], foe.hp / BASE_HP[foe.e]);
     Music.setEra(me.e);
     Music.setIntensity(0.2 + Math.min(S.u.length, 14) / 14 * 0.5 + danger * 0.3);
+    renderBotPanel();
   }
 }
 

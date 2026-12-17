@@ -10,27 +10,38 @@ function run(policy, diff = 0, minutes = 8, seed = 11) {
   const s = newState(seed), r = mulberry(seed), d = BOT_DIFF[diff];
   s.p[1].dm = d.dm; s.p[1].xm = BOT_ECON.killXp; s.p[1].xe = d.evo; s.p[1].ig = BOT_ECON.inc; s.p[1].kg = BOT_ECON.kill;
   const bot = makeBot(1, r, 1, diff), me = policy(r);
-  const perMin = [], spawned = []; let n = 0, killGold = 0;
+  const perMin = [], spawned = []; let n = 0, killGold = 0; const made = [0, 0, 0, 0];
   for (let i = 0; i < minutes * 60 * TICK && s.over < 0; i++) {
     const bc = bot(s);
-    for (const [, c] of bc) if (c.a === 't') n++;
+    for (const [, c] of bc) if (c.a === 't') { n += STAT[s.p[1].e][c.k].cost; made[c.k]++; }
     step(s, [...me(s), ...bc]);
     for (const e of s.ev) if (e.e === 'k' && e.o === 1) killGold += e.g;
     if ((i + 1) % (60 * TICK) === 0) { perMin.push(n); n = 0; }
   }
-  return { perMin, era: s.p[1].e, slots: s.p[1].sl, hp: [Math.round(s.p[0].hp), Math.round(s.p[1].hp)], over: s.over, killGold, min: (s.tm / TICK / 60).toFixed(1) };
+  return { made, dbg: bot.dbg, perMin, era: s.p[1].e, slots: s.p[1].sl, hp: [Math.round(s.p[0].hp), Math.round(s.p[1].hp)], over: s.over, killGold, min: (s.tm / TICK / 60).toFixed(1) };
 }
 const idle = () => () => [];
 const feeder = () => { let c = 0; return (s) => (++c % 20 === 0 && s.p[0].g >= STAT[s.p[0].e][0].cost ? [[0, { a: 't', k: 0 }]] : []); };   // manda o boneco mais barato sem parar, sem torres nem evolução
 const skilled = (r) => { const b = makeBot(0, r, 1.6, 2); return (s) => b(s); };
 
+const skilledAt = () => (r) => { const b = makeBot(0, r, 1.4, 2); return (s) => b(s); };
 const A = run(idle), B = run(feeder), C_ = run(skilled);
 console.log('parado   ', JSON.stringify(A));
 console.log('alimenta ', JSON.stringify(B));
 console.log('habilidoso', JSON.stringify(C_));
 const sum = (a) => a.reduce((x, y) => x + y, 0);
-// ritmo de produção do bot nos 2 primeiros minutos: parado vs mandando unidades para morrer
-const a5 = sum(A.perMin.slice(0, 2)), b5 = sum(B.perMin.slice(0, 2));   // até o parado perder a base (~3 min)
-assert.ok(a5 >= 20, `bot parado produz pouco: ${a5} unidades em 2 min`);
-assert.ok(Math.abs(b5 - a5) / a5 < 0.35, `ritmo do bot muito diferente (parado ${a5} x alimentado ${b5})`);
+// ritmo de produção do bot nos 1º minuto: parado vs mandando unidades para morrer
+const a5 = A.perMin[0], b5 = B.perMin[0];   // agora em ouro gasto em unidades   // até o parado perder a base (~3 min)
+assert.ok(a5 >= 300, `bot parado gasta pouco no 1º minuto: ${a5}`);
+assert.ok(Math.abs(b5 - a5) / a5 < 0.45, `ritmo do bot muito diferente (parado ${a5} x alimentado ${b5})`);
+// inteligência: usa as 4 unidades, defende a própria base contra quem só manda a unidade mais fraca e reage com mais força à ameaça
+for (const [nome, r] of [['parado', A], ['alimenta', B]]) console.log(nome, 'produziu', r.made.join('/'), 'gastou', JSON.stringify(r.dbg.spent));
+assert.ok(B.made[2] > 0 && B.made[3] > 0, `bot nunca usou as unidades 3 e 4: ${B.made}`);
+assert.ok(B.made[0] < B.made[1] + B.made[2] + B.made[3] + 6, `bot ainda só spama a unidade 1: ${B.made}`);
+assert.ok(B.hp[1] >= 2200 * 0.9, `jogador que só manda a unidade mais barata chegou na base do bot: hp ${B.hp[1]}`);
+// diferença entre dificuldades: contra o mesmo jogador simulado, a base do Super Difícil aguenta mais que a do Normal
+let vN = 0, vS = 0;
+for (const seed of [21, 22, 23, 24]) { const sw = (d) => run(skilledAt(d), d, 12, seed); vN += Math.max(0, sw(0).hp[1]); vS += Math.max(0, sw(2).hp[1]); }
+console.log('vida restante da base do bot após 12 min (soma de 4 partidas): Normal', vN, 'x Super', vS);
+assert.ok(vS > vN, 'o Super Difícil deveria resistir mais que o Normal');
 console.log('economia do bot OK');

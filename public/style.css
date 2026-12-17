@@ -99,3 +99,16 @@ button.big:hover { filter: brightness(1.1); }
 #mute { font: inherit; font-size: 16px; width: 30px; height: 28px; border-radius: 7px; border: 1px solid #46618f; background: #15233f; color: #cfe0ff; cursor: pointer; }
 #mute.off { color: #6f7f99; text-decoration: line-through; }
 #vol { width: 90px; accent-color: #2fd3c4; }
+
+/* painel de estatísticas do bot (fase de testes) */
+#botpanel { position: absolute; left: 497px; top: 262px; width: 286px; z-index: 10; font-size: 11.5px; line-height: 1.35; background: rgba(12, 20, 33, .86); border: 1px solid #5a3a3a; border-radius: 10px; padding: 6px 9px; color: #dfe9ff; box-shadow: 0 4px 14px #0007; }
+#botpanel[hidden] { display: none; }
+#botpanel .bph { display: flex; justify-content: space-between; align-items: center; color: #ffb3a3; margin-bottom: 3px; }
+#botpanel .bph button { font: inherit; width: 22px; height: 20px; border-radius: 6px; border: 1px solid #6b4a4a; background: #2a1a1a; color: #ffd2c8; cursor: pointer; padding: 0; }
+#botpanel.min #bpBody { display: none; }
+#bpBody .r { display: flex; justify-content: space-between; gap: 6px; }
+#bpBody .r b { color: #fff; }
+#bpBody .g { color: #ffd24a; } #bpBody .x { color: #7fd0ff; }
+#bpBody .sec { margin-top: 4px; padding-top: 3px; border-top: 1px solid #33466a; color: #9fb2cf; }
+#bpBody .m-calmo { color: #7ef0a8; } #bpBody .m-alerta { color: #ffd27a; } #bpBody .m-EMERGÊNCIA { color: #ff7a6a; font-weight: bold; }
+#bpBody .lg { color: #b9c8e6; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

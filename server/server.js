@@ -67,7 +67,8 @@ class Game {
     }
     const snap = snapshot(this.s);
     snap.ev = evs;
-    const msg = JSON.stringify({ t: 'snap', s: snap, v: this.speed, rq: this.req });
+    const bd = this.bots.find(Boolean);   // contra o bot: manda também o painel de depuração dele (decisões, gastos, ameaça)
+    const msg = JSON.stringify({ t: 'snap', s: snap, v: this.speed, rq: this.req, d: bd ? bd.dbg : undefined });
     for (const ws of this.socks) if (ws && ws.readyState === 1) ws.send(msg);
     if (this.s.over >= 0) this.stop();
   }
