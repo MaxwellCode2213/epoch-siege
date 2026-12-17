@@ -2,6 +2,7 @@
 import {
   W, BASE_X, STAT, ERAS, EVO_XP, TUR_MAX, TUR_TIER, TUR_DMG, TUR_RANGE, TUR_CD, SLOT_COST, turCost, C, M, SPECIALS, BASE_HP, QUEUE_MAX, NE, UP, UP_MAX, upCost,
 } from '/shared/data.js';
+import { Music } from './audio.js';
 import { SIDE, drawBackground, drawUnit, UNIT_H, drawBase, turretPos, drawIcon, drawTurretIcon } from './draw.js';
 
 const SW = 1280, SH = 720, SCALE = SW / W, G = 740; // G = chão em coordenadas de mundo
@@ -32,6 +33,7 @@ fit();
 let botMode = false;
 function connect(mode, room, diff = 0) {
   closeWs();
+  Music.start(0);   // o clique que chamou connect() libera o áudio no navegador
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?mode=${mode}&room=${encodeURIComponent(room)}&diff=${diff}`;
   ws = new WebSocket(url);
   ws.onmessage = (e) => {
@@ -73,7 +75,7 @@ function showMsg(title, text) {
   $('menuBox').hidden = true; $('msgBox').hidden = false;
   $('msgTitle').textContent = title; $('msgText').textContent = text;
 }
-function endGame(title, text) { playing = false; $('hud').hidden = true; showMsg(title, text); closeWs(); }
+function endGame(title, text) { Music.stop(); playing = false; $('hud').hidden = true; showMsg(title, text); closeWs(); }
 
 document.querySelectorAll('.diff').forEach((x) => { x.onclick = () => connect('bot', 'x', Number(x.dataset.d)); });
 $('btnOnline').onclick = () => connect('pvp', $('room').value.trim() || 'public');
@@ -234,6 +236,17 @@ function updateHud() {
   });
 }
 
+// música: mudo e volume (valem também no menu)
+const muteBtn = $('mute'), volIn = $('vol');
+function syncAudioUi() { muteBtn.classList.toggle('off', Music.muted); volIn.value = Math.round(Music.volume * 100); }
+muteBtn.onclick = () => { Music.toggleMute(); syncAudioUi(); };
+volIn.oninput = () => { Music.setVolume(Number(volIn.value) / 100); if (Music.muted) { Music.toggleMute(); } syncAudioUi(); };
+syncAudioUi();
+addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() === 'm' && e.target.tagName !== 'INPUT' && !e.repeat) { Music.toggleMute(); syncAudioUi(); return; }
+});
+window.__music = Music;
+
 addEventListener('keydown', (e) => {
   if (!playing || e.repeat || e.target.tagName === 'INPUT') return;
   const k = e.key.toLowerCase();
@@ -302,9 +315,17 @@ function onSnap() {
   if (S.over >= 0 && lastOver < 0) {
     lastOver = S.over;
     const won = S.over === side;
+    Music.end(won);
     setTimeout(() => endGame(won ? 'VITÓRIA!' : 'DERROTA', won ? 'Você destruiu a base inimiga.' : 'Sua base foi destruída.'), 1400);
   }
-  if (playing) updateHud();
+  if (playing) {
+    updateHud();
+    // música: tema da sua era; intensidade sobe com o número de unidades em campo e com a base em perigo
+    const me = S.p[side], foe = S.p[1 - side];
+    const danger = 1 - Math.min(me.hp / BASE_HP[me.e], foe.hp / BASE_HP[foe.e]);
+    Music.setEra(me.e);
+    Music.setIntensity(0.2 + Math.min(S.u.length, 14) / 14 * 0.5 + danger * 0.3);
+  }
 }
 
 // ---------- desenho ----------
