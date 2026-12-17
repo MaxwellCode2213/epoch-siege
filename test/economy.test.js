@@ -8,7 +8,7 @@ function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = 
 
 function run(policy, diff = 0, minutes = 8, seed = 11) {
   const s = newState(seed), r = mulberry(seed), d = BOT_DIFF[diff];
-  s.p[1].dm = d.dm; s.p[1].xm = BOT_ECON.killXp; s.p[1].xe = d.evo; s.p[1].ig = BOT_ECON.inc; s.p[1].kg = BOT_ECON.kill;
+  s.p[1].dm = d.dm; s.p[1].late = { ig: BOT_ECON.inc, kg: BOT_ECON.kill, xm: BOT_ECON.killXp, xe: d.evo };
   const bot = makeBot(1, r, 1, diff), me = policy(r);
   const perMin = [], spawned = []; let n = 0, killGold = 0; const made = [0, 0, 0, 0];
   for (let i = 0; i < minutes * 60 * TICK && s.over < 0; i++) {
@@ -31,9 +31,19 @@ console.log('alimenta ', JSON.stringify(B));
 console.log('habilidoso', JSON.stringify(C_));
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 // ritmo de produção do bot nos 1º minuto: parado vs mandando unidades para morrer
-const a5 = A.perMin[0], b5 = B.perMin[0];   // agora em ouro gasto em unidades   // até o parado perder a base (~3 min)
-assert.ok(a5 >= 300, `bot parado gasta pouco no 1º minuto: ${a5}`);
-assert.ok(Math.abs(b5 - a5) / a5 < 0.45, `ritmo do bot muito diferente (parado ${a5} x alimentado ${b5})`);
+// 1º minuto (antes de qualquer evolução): o bot só pode gastar o que o jogador também teria (120 iniciais + 1,5/s)
+assert.ok(A.perMin[0] >= 120 && A.perMin[0] <= 120 + 1.5 * 60 + 5, `gasto do bot no 1º minuto fora do limite do jogador: ${A.perMin[0]}`);
+// o bônus de economia só liga depois da 1ª evolução de QUALQUER lado
+{
+  const s2 = newState(9); s2.p[1].late = { ig: BOT_ECON.inc, kg: BOT_ECON.kill, xm: BOT_ECON.killXp, xe: 1 };
+  for (let i = 0; i < 60 * TICK; i++) step(s2, []);
+  assert.equal(s2.p[1].ig, 1); assert.equal(s2.p[1].kg, 1); assert.equal(s2.p[1].xe, 0); assert.ok(s2.p[1].late, 'bônus ainda guardado');
+  s2.p[0].xp = 1e6; step(s2, [[0, { a: 'e' }]]); step(s2, []);        // o JOGADOR evolui
+  assert.equal(s2.p[1].ig, BOT_ECON.inc); assert.equal(s2.p[1].kg, BOT_ECON.kill); assert.equal(s2.p[1].late, null);
+  const s3 = newState(9); s3.p[1].late = { ig: BOT_ECON.inc, kg: BOT_ECON.kill, xm: 0.3, xe: 1 };
+  s3.p[1].xp = 1e6; step(s3, [[1, { a: 'e' }]]); step(s3, []);        // ou o BOT evolui
+  assert.equal(s3.p[1].ig, BOT_ECON.inc);
+}
 // inteligência: usa as 4 unidades, defende a própria base contra quem só manda a unidade mais fraca e reage com mais força à ameaça
 for (const [nome, r] of [['parado', A], ['alimenta', B]]) console.log(nome, 'produziu', r.made.join('/'), 'gastou', JSON.stringify(r.dbg.spent));
 assert.ok(B.made[2] > 0 && B.made[3] > 0, `bot nunca usou as unidades 3 e 4: ${B.made}`);

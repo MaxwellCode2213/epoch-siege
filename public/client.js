@@ -280,6 +280,7 @@ function renderBotPanel() {
   const sp = d.spent, row = (a, v) => `<div class="r"><span>${a}</span><span>${v}</span></div>`;
   $('bpTitle').textContent = `Bot · ${DIFFN[d.diff]}`;
   bpBody.innerHTML =
+    `<div class="lg">${d.phase || ''}</div>` +
     row('Ouro', `<b class="g">${b.g}</b> <span class="g">(+${d.rate.toFixed(1)}/s)</span>`) +
     row('EXP', `<b class="x">${Math.floor(b.xp)}</b>${need ? ` / ${need}` : ' (máx.)'}`) +
     row('Era', `<b>${b.e + 1}/${NE}</b> ${E.name}`) +

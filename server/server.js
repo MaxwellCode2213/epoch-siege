@@ -40,7 +40,7 @@ class Game {
     this.socks = socks;       // [ws|null, ws|null]
     this.bots = bots;         // [fn|null, fn|null]
     this.s = newState((Math.random() * 2 ** 31) | 0);
-    if (bots.some(Boolean)) { const d = BOT_DIFF[diff]; this.s.p[1].dm = d.dm; this.s.p[1].xm = BOT_ECON.killXp; this.s.p[1].xe = d.evo; this.s.p[1].ig = BOT_ECON.inc; this.s.p[1].kg = BOT_ECON.kill; } // bônus do bot
+    if (bots.some(Boolean)) { const d = BOT_DIFF[diff]; this.s.p[1].dm = d.dm; this.s.p[1].late = { ig: BOT_ECON.inc, kg: BOT_ECON.kill, xm: BOT_ECON.killXp, xe: d.evo }; }   // economia do bot: igual à sua até a 1ª evolução // bônus do bot
     this.q = [];
     this.next = Date.now();
     this.ended = false;

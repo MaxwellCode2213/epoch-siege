@@ -17,7 +17,7 @@ export function rand(s) {
 }
 
 function newPlayer() {
-  return { g: START_GOLD, gf: 0, xp: 0, e: 0, hp: BASE_HP[0], q: [], sl: 0, tr: [null, null, null, null], tcd: [0, 0, 0, 0], dm: 1, xm: 1, xe: 0, ig: 1, kg: 1, sp: SP_START, up: { u: 0, t: 0, g: 0 } };
+  return { g: START_GOLD, gf: 0, xp: 0, e: 0, hp: BASE_HP[0], q: [], sl: 0, tr: [null, null, null, null], tcd: [0, 0, 0, 0], dm: 1, xm: 1, xe: 0, ig: 1, kg: 1, late: null, sp: SP_START, up: { u: 0, t: 0, g: 0 } };
 }
 
 export function newState(seed = 1) {
@@ -189,6 +189,9 @@ export function step(s, cmds = []) {
   if (s.over >= 0) return;
   for (const [o, c] of cmds) applyCmd(s, o, c);
   s.tm += 1;
+  // Bônus de economia do bot (p.late): só passam a valer depois que QUALQUER um dos dois evolui pela primeira vez.
+  // Até lá o bot joga com os mesmos recursos e a mesma renda do jogador.
+  if (s.p[0].e > 0 || s.p[1].e > 0) for (const p of s.p) if (p.late) { Object.assign(p, p.late); p.late = null; }
 
   for (let o = 0; o < 2; o++) {
     const p = s.p[o];

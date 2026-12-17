@@ -33,6 +33,7 @@ export function makeBot(o, rnd = Math.random, level = 1, diff = 0) {
     let gold = me.g;
     const rate = INCOME * C[me.e] * me.ig * (1 + UP.g.income * me.up.g);   // ouro/s passivo estimado
     dbg.rate = rate;
+    dbg.phase = me.late ? 'inicial: mesma economia do jogador' : 'bônus de economia ativo';
 
     // ---------- ameaça ----------
     let foePow = 0, myPow = 0, near = 1e9, nearN = 0;
