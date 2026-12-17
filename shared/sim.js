@@ -17,7 +17,7 @@ export function rand(s) {
 }
 
 function newPlayer() {
-  return { g: START_GOLD, gf: 0, xp: 0, e: 0, hp: BASE_HP[0], q: [], sl: 0, tr: [null, null, null, null], tcd: [0, 0, 0, 0], dm: 1, xm: 1, xe: 0, sp: SP_START, up: { u: 0, t: 0, g: 0 } };
+  return { g: START_GOLD, gf: 0, xp: 0, e: 0, hp: BASE_HP[0], q: [], sl: 0, tr: [null, null, null, null], tcd: [0, 0, 0, 0], dm: 1, xm: 1, xe: 0, ig: 1, kg: 1, sp: SP_START, up: { u: 0, t: 0, g: 0 } };
 }
 
 export function newState(seed = 1) {
@@ -39,7 +39,7 @@ function hurt(s, v, amt, byO, ap = 0) {
   if (v.hp <= 0) {
     const st = STAT[v.e][v.k];
     // Ouro = valor da unidade + 30% (e bônus do upgrade de economia), SEMPRE inteiro, arredondado pra cima
-    const g = ceilSafe(st.cost * GOLD_MULT * (1 + UP.g.kill * s.p[byO].up.g));
+    const g = ceilSafe(st.cost * GOLD_MULT * s.p[byO].kg * (1 + UP.g.kill * s.p[byO].up.g));
     const xp = ceilSafe(st.cost * XP_K * s.p[byO].xm);
     s.p[byO].g += g;
     s.p[byO].xp += xp;
@@ -193,7 +193,7 @@ export function step(s, cmds = []) {
   for (let o = 0; o < 2; o++) {
     const p = s.p[o];
     // renda passiva acumulada em fração; o ouro em si é sempre inteiro
-    p.gf += INCOME * C[p.e] * (1 + UP.g.income * p.up.g) * DT;
+    p.gf += INCOME * C[p.e] * p.ig * (1 + UP.g.income * p.up.g) * DT;
     const whole = Math.floor(p.gf);
     if (whole > 0) { p.g += whole; p.gf -= whole; }
     p.sp = Math.max(0, p.sp - DT);

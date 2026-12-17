@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { TICK, BOT_DIFF } from '../shared/data.js';
+import { TICK, BOT_DIFF, BOT_ECON } from '../shared/data.js';
 import { newState, step, snapshot } from '../shared/sim.js';
 import { makeBot } from './bot.js';
 
@@ -40,7 +40,7 @@ class Game {
     this.socks = socks;       // [ws|null, ws|null]
     this.bots = bots;         // [fn|null, fn|null]
     this.s = newState((Math.random() * 2 ** 31) | 0);
-    if (bots.some(Boolean)) { const d = BOT_DIFF[diff]; this.s.p[1].dm = d.dm; this.s.p[1].xm = d.evo; this.s.p[1].xe = d.evo; } // bônus do bot
+    if (bots.some(Boolean)) { const d = BOT_DIFF[diff]; this.s.p[1].dm = d.dm; this.s.p[1].xm = BOT_ECON.killXp; this.s.p[1].xe = d.evo; this.s.p[1].ig = BOT_ECON.inc; this.s.p[1].kg = BOT_ECON.kill; } // bônus do bot
     this.q = [];
     this.next = Date.now();
     this.ended = false;

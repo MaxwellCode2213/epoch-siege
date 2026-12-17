@@ -137,5 +137,12 @@ export const BOT_DIFF = [
 export const BOT_EVO_AT = [0, 210, 480, 820, 1250, 1750, 2350];   // segundos até liberar a era i (no Normal/Difícil)
 // O bot também ganha EXP "de graça" para acompanhar o cronograma mesmo sem matar ninguém (antes ele ficava preso na era 1
 // quando o jogador defendia bem). EXP/s = EVO_XP[e+1] / duração da era no cronograma * BOT_PASSIVE; os abates somam por cima.
-export const BOT_PASSIVE = 0.75;
+export const BOT_PASSIVE = 0.9;
 export const botXpRate = (e, evo) => (e >= NE - 1 ? 0 : (EVO_XP[e + 1] / ((BOT_EVO_AT[e + 1] - BOT_EVO_AT[e]) / evo)) * BOT_PASSIVE);
+
+// Economia do bot: "viva" mas pouco dependente do jogador. O bot ganha MUITO mais ouro parado (renda passiva x BOT_ECON.inc, em vez de
+// depender dos seus abates) e MENOS por abate (x BOT_ECON.kill). Assim ele solta unidades num ritmo constante mesmo se você não mandar
+// ninguém, e mandar muitas unidades para morrer deixa de alimentar o bot. Mesma economia nas 3 dificuldades.
+export const BOT_ECON = { inc: 4, kill: 0.2, killXp: 0.3 };
+// Cronograma de compra de slots de torre do bot (segundos de jogo, divididos por BOT_DIFF.evo): o slot n só é comprado depois disso.
+export const BOT_SLOT_AT = [120, 400, 800, 1300];

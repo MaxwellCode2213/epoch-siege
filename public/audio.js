@@ -7,22 +7,55 @@
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 // ---------- o tema (igual em todas as eras) ----------
-const THEME = {
-  root: 50,                              // Ré maior
-  scale: [0, 2, 4, 5, 7, 9, 11],
-  prog: [0, 4, 5, 3, 0, 4, 3, 4],        // I  V  vi  IV | I  V  IV  V
-  // melodia por compasso: [passo (0-15), grau da escala (7 = oitava), duração em passos]
-  mel: [
-    [[0, 4, 6], [6, 5, 2], [8, 7, 6], [14, 6, 2]],
-    [[0, 8, 6], [6, 7, 2], [8, 6, 8]],
-    [[0, 5, 4], [4, 7, 4], [8, 9, 6], [14, 8, 2]],
-    [[0, 7, 6], [6, 5, 2], [8, 4, 8]],
-    [[0, 7, 4], [4, 9, 4], [8, 11, 6], [14, 9, 2]],
-    [[0, 9, 4], [4, 8, 4], [8, 6, 8]],
-    [[0, 7, 4], [4, 8, 4], [8, 9, 6], [14, 8, 2]],
-    [[0, 6, 6], [6, 7, 2], [8, 8, 8]],
-  ],
+// A canção tem várias SEÇÕES de 8 compassos que se alternam (A tema, B contraste mais emotivo, C ponte que esvazia e vai crescendo),
+// e a cada volta completa o tom sobe/desce. A mesma seção A volta em 3 versões (simples, com harmonia, com oitava e metais).
+const THEME = { root: 50, scale: [0, 2, 4, 5, 7, 9, 11] };   // Ré maior
+// melodia por compasso: [passo (0-15), grau da escala (7 = oitava), duração em passos]
+const MEL_A = [
+  [[0, 4, 6], [6, 5, 2], [8, 7, 6], [14, 6, 2]],
+  [[0, 8, 6], [6, 7, 2], [8, 6, 8]],
+  [[0, 5, 4], [4, 7, 4], [8, 9, 6], [14, 8, 2]],
+  [[0, 7, 6], [6, 5, 2], [8, 4, 8]],
+  [[0, 7, 4], [4, 9, 4], [8, 11, 6], [14, 9, 2]],
+  [[0, 9, 4], [4, 8, 4], [8, 6, 8]],
+  [[0, 7, 4], [4, 8, 4], [8, 9, 6], [14, 8, 2]],
+  [[0, 6, 6], [6, 7, 2], [8, 8, 8]],
+];
+const MEL_B = [
+  [[0, 9, 6], [6, 7, 2], [8, 5, 8]],
+  [[0, 7, 6], [6, 5, 2], [8, 3, 8]],
+  [[0, 4, 4], [4, 7, 4], [8, 9, 6], [14, 7, 2]],
+  [[0, 8, 6], [6, 6, 2], [8, 4, 8]],
+  [[0, 9, 4], [4, 11, 4], [8, 12, 6], [14, 11, 2]],
+  [[0, 10, 4], [4, 9, 4], [8, 7, 8]],
+  [[0, 8, 4], [4, 6, 4], [8, 8, 4], [12, 9, 2], [14, 8, 2]],
+  [[0, 6, 6], [6, 7, 2], [8, 8, 8]],
+];
+const MEL_C = [
+  [[0, 7, 8], [8, 9, 8]],
+  [[0, 10, 8], [8, 9, 8]],
+  [[0, 11, 8], [8, 9, 8]],
+  [[0, 7, 16]],
+  [[0, 9, 8], [8, 10, 8]],
+  [[0, 11, 12], [12, 10, 4]],
+  [[0, 8, 8], [8, 9, 8]],
+  [[0, 10, 12], [12, 11, 2], [14, 12, 2]],
+];
+// prog = grau do acorde em cada compasso; dI = quanto a intensidade efetiva sobe/desce na seção; harm = segunda voz na terça;
+// up = melodia uma oitava acima + metais dobrando; ost = estilo do ostinato de cordas (0 raiz/quinta, 1 arpejo, 2 nenhum)
+const SECTIONS = {
+  A:  { mel: MEL_A, prog: [0, 4, 5, 3, 0, 4, 3, 4], dI: 0,     ost: 0 },
+  A2: { mel: MEL_A, prog: [0, 4, 5, 3, 0, 4, 3, 4], dI: 0.05,  ost: 1, harm: true },
+  A3: { mel: MEL_A, prog: [0, 4, 5, 3, 0, 4, 3, 4], dI: 0.12,  ost: 0, up: true, harm: true },
+  B:  { mel: MEL_B, prog: [5, 3, 0, 4, 5, 3, 4, 4], dI: -0.05, ost: 1 },
+  C:  { mel: MEL_C, prog: [3, 3, 0, 0, 5, 5, 4, 4], dI: -0.3,  ost: 2, build: true },
 };
+const SONG = ['A', 'B', 'A2', 'C', 'B', 'A3'];          // 48 compassos por volta (cerca de 1m45s)
+const KEYS = [0, 2, 5, 3];                              // tom de cada volta, em semitons acima do Ré
+let keySeed = 0;                                        // cada partida começa numa volta/tom diferente
+const secOf = (bar) => SECTIONS[SONG[(Math.floor(bar / 8) + secStart) % SONG.length]];
+const keyOf = (bar) => KEYS[(Math.floor((Math.floor(bar / 8) + secStart) / SONG.length) + keySeed) % KEYS.length];
+let secStart = 0;
 
 // cada era: andamento, timbre da melodia, kit de percussão, baixo, e quais camadas orquestrais/eletrônicas existem
 const ERA_MUSIC = [
@@ -105,10 +138,14 @@ const snare = (t, v = 0.35) => { noise(t, 0.16, { type: 'bandpass', f: 1900, q: 
 const clap = (t, v = 0.3) => { for (const d of [0, 0.012, 0.026]) noise(t + d, 0.09, { type: 'bandpass', f: 1500, q: 1, vol: v * 0.6 }); };
 const hat = (t, v = 0.07) => noise(t, 0.045, { type: 'highpass', f: 7500, vol: v });
 
-const degMidi = (deg) => { const n = THEME.scale.length, oct = Math.floor(deg / n), i = ((deg % n) + n) % n; return THEME.root + THEME.scale[i] + 12 * oct; };
+let curKey = 0;
+const degMidi = (deg) => { const n = THEME.scale.length, oct = Math.floor(deg / n), i = ((deg % n) + n) % n; return THEME.root + curKey + THEME.scale[i] + 12 * oct; };
 
 function playStep(t) {
-  const c = ERA_MUSIC[era], kit = KITS[c.kit], chord = THEME.prog[bar % 8], b8 = bar % 8, spb = 60 / c.bpm / 4, I = inten;
+  const c = ERA_MUSIC[era], kit = KITS[c.kit], sec = secOf(bar), b8 = bar % 8, chord = sec.prog[b8], spb = 60 / c.bpm / 4;
+  curKey = keyOf(bar);
+  // seção C: começa vazia e vai enchendo até o último compasso; as outras somam o seu ajuste
+  const I = Math.min(1, Math.max(0, inten + sec.dI + (sec.build ? 0.5 * Math.max(0, (b8 - 3) / 4) : 0)));
   const hit = (p) => p && p[step] === 'x';
 
   // cordas: acorde sustentado, uma vez por compasso (duas vozes levemente desafinadas)
@@ -116,40 +153,45 @@ function playStep(t) {
     const dur = spb * 16;
     for (const off of [0, 2, 4, 7]) for (const det of [-7, 7]) tone(t, mtof(degMidi(chord + off)), dur, { type: 'sawtooth', lp: 1100 + 700 * I, vol: 0.017 + 0.01 * I, att: dur * 0.3, rel: 0.5, hold: true, det });
   }
-  // cordas em ostinato (a pulsação "cinematográfica"), a partir da era Egípcia
-  if (c.ost && step % 2 === 0 && I > 0.32) {
-    const n = (step / 2) % 2 === 0 ? chord : chord + 4, acc = step % 8 === 0;
+  // cordas em ostinato: raiz/quinta (estilo 0) ou arpejo subindo (estilo 1); a ponte (C) fica só com o pad
+  if (c.ost && sec.ost !== 2 && step % 2 === 0 && I > 0.32) {
+    const idx = step / 2, acc = step % 8 === 0;
+    const n = sec.ost === 0 ? (idx % 2 === 0 ? chord : chord + 4) : chord + [0, 2, 4, 2, 7, 4, 2, 0][idx];
     tone(t, mtof(degMidi(n) + 12), spb * 1.5, { type: 'sawtooth', lp: 1500, vol: acc ? 0.05 : 0.034, att: 0.004, rel: 0.06 });
   }
-  // metais: fanfarra sustentada no início de cada frase
-  if (step === 0 && b8 % 4 === 0 && I > 0.45) {
-    for (const off of [0, 2, 4]) tone(t, mtof(degMidi(chord + off) + 12), spb * 14, { type: 'sawtooth', lp: 1250, vol: 0.05 * c.brass, att: 0.22, rel: 0.45, hold: true, det: off });
+  // metais: fanfarra no início de cada frase (e dobrando o tema na versão A3)
+  if (step === 0 && (b8 % 4 === 0 || sec.up) && I > 0.45) {
+    for (const off of [0, 2, 4]) tone(t, mtof(degMidi(chord + off) + 12), spb * (sec.up ? 7 : 14), { type: 'sawtooth', lp: 1250, vol: 0.05 * c.brass, att: 0.22, rel: 0.45, hold: true, det: off });
   }
-  // baixo
-  if (I > 0.12 && c.bass.includes(step)) {
-    const rolling = c.bass.length > 4, f = mtof(degMidi(chord) - 12 + (rolling && step % 4 === 2 ? 12 : 0));
+  // baixo (na ponte, só nota longa)
+  if (I > 0.12 && (sec.build ? step === 0 : c.bass.includes(step))) {
+    const rolling = !sec.build && c.bass.length > 4, f = mtof(degMidi(chord) - 12 + (rolling && step % 4 === 2 ? 12 : 0));
     tone(t, f, rolling ? spb * 1.7 : spb * 5, { type: rolling ? 'sawtooth' : 'triangle', lp: rolling ? 520 : 0, vol: rolling ? 0.17 : 0.24, att: 0.012, rel: 0.08 });
   }
-  // percussão: toms e tímpanos orquestrais + batida eletrônica
-  if (hit(kit.k) && I > 0.1) kick(t, 0.5 + 0.35 * I);
-  if (hit(kit.t) && I > 0.15) timp(t, 0.35 + 0.35 * I, step % 4 === 2);
-  if (hit(kit.s) && I > 0.4) (c.kit === 'club' || c.kit === 'beat' ? clap : snare)(t, 0.14 + 0.2 * I);
-  if (hit(kit.h) && I > 0.5) hat(t, 0.03 + 0.05 * I);
-  // virada de percussão no fim de cada frase
+  // percussão: toms/tímpanos + batida eletrônica. Na ponte os bumbos somem até a subida
+  const quiet = sec.build && b8 < 4;
+  if (hit(kit.k) && I > 0.1 && !quiet) kick(t, 0.5 + 0.35 * I);
+  if (hit(kit.t) && I > 0.15 && (!quiet || step === 0)) timp(t, 0.35 + 0.35 * I, step % 4 === 2);
+  if (hit(kit.s) && I > 0.4 && !quiet) (c.kit === 'club' || c.kit === 'beat' ? clap : snare)(t, 0.14 + 0.2 * I);
+  if (hit(kit.h) && I > 0.5 && !(sec.build && b8 < 2)) hat(t, 0.03 + 0.05 * I);
+  // viradas: no fim de cada frase; na ponte, rufar de caixa no último compasso
   if ((b8 === 3 || b8 === 7) && step >= 12 && I > 0.45) { timp(t, 0.35 + 0.3 * I, step % 2 === 0); if (I > 0.65) snare(t, 0.12); }
+  if (sec.build && b8 === 7 && step >= 8) snare(t, 0.08 + 0.02 * step);
   // stabs de sintetizador na contra-batida
   if (c.stab && I > 0.55 && step % 4 === 2) for (const off of [0, 2, 4]) tone(t, mtof(degMidi(chord + off) + 12), spb * 1.4, { type: 'sawtooth', lp: 2800, vol: 0.028, att: 0.004, rel: 0.05 });
-  // arpejo de sintetizador
-  if (c.arp && I > 0.5 && (c.arp === 1 || step % 2 === 0)) {
+  // arpejo de sintetizador (na ponte entra só no fim)
+  if (c.arp && I > 0.5 && (c.arp === 1 || step % 2 === 0) && !quiet) {
     const d = [0, 2, 4, 7, 4, 2][(c.arp === 1 ? step : step / 2) % 6] + chord + 7;
     tone(t, mtof(degMidi(d) + 12), spb * 0.9, { type: 'square', lp: 3200, vol: 0.024 + 0.02 * I, att: 0.004, rel: 0.05 });
   }
-  // o tema
-  for (const [s0, deg, len] of THEME.mel[b8]) {
+  // a melodia da seção (versão A3 uma oitava acima; A2/A3 com segunda voz na terça)
+  for (const [s0, deg, len] of sec.mel[b8]) {
     if (s0 !== step || I < 0.12) continue;
-    const L = c.lead, f = mtof(degMidi(deg) + 12), dur = spb * len * (L.pluck ? 0.6 : 0.95), o = { type: L.type, lp: L.lp, vol: L.v * (0.65 + 0.45 * I), att: L.pluck ? 0.006 : L.slow ? 0.07 : 0.03, rel: L.pluck ? 0.3 : 0.14, vib: !!L.vib, hold: !L.pluck };
+    const L = c.lead, d0 = deg + (sec.up ? 7 : 0), f = mtof(degMidi(d0) + 12), dur = spb * len * (L.pluck ? 0.6 : 0.95);
+    const o = { type: L.type, lp: L.lp, vol: L.v * (0.65 + 0.45 * I), att: L.pluck ? 0.006 : L.slow ? 0.07 : 0.03, rel: L.pluck ? 0.3 : 0.14, vib: !!L.vib, hold: !L.pluck };
     if (L.uni) unison(t, f, dur, o); else tone(t, f, dur, o);
-    if (I > 0.7) tone(t, f / 2, dur, { ...o, type: 'triangle', lp: 1800, vol: o.vol * 0.5, vib: false });   // dobra uma oitava abaixo nos momentos de clímax
+    if (sec.harm && I > 0.3) tone(t, mtof(degMidi(d0 - 2) + 12), dur, { ...o, vol: o.vol * 0.55, vib: false });   // segunda voz na terça abaixo
+    if (I > 0.7) tone(t, f / 2, dur, { ...o, type: 'triangle', lp: 1800, vol: o.vol * 0.5, vib: false });         // dobra uma oitava abaixo no clímax
   }
 }
 
@@ -169,6 +211,7 @@ export const Music = {
     if (!ensure()) return;
     ctx.resume();
     era = e; pendingEra = null; step = 0; bar = 0; inten = 0.2; want = 0.25;
+    keySeed = Math.floor(Math.random() * KEYS.length); secStart = [0, 0, 2][Math.floor(Math.random() * 3)];   // cada partida soa diferente
     nextTime = ctx.currentTime + 0.12; running = true;
     master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(level(), ctx.currentTime, 0.05);
     if (!timer) timer = setInterval(scheduler, 25);
@@ -197,7 +240,7 @@ export const Music = {
     const saved = { ctx, master, noiseBuf, running, era, step, bar, inten, want, pendingEra };
     ctx = off; master = chain(off, 1);
     noiseBuf = off.createBuffer(1, sr, sr); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    era = e; step = 0; bar = 0; inten = intensity; want = intensity; pendingEra = null;
+    era = e; step = 0; bar = 0; secStart = 0; keySeed = 0; inten = intensity; want = intensity; pendingEra = null;
     let t = 0; while (t < secs - 0.3) { playStep(t); t += 60 / ERA_MUSIC[era].bpm / 4; if (++step === 16) { step = 0; bar++; } }
     const buf = await off.startRendering(), data = buf.getChannelData(0);
     Object.assign(globalThis.__audioSaved = {}, saved);
